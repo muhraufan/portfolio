@@ -188,7 +188,7 @@ piles.forEach(p => { const g = perArea[p.area], n = g.length, a = AREA[p.area], 
 let cur = visits.length - 1, carried = false, away = '';   /* away: the book was on a place that is not on this sheet; going back to the book returns to it */
 { const h = decodeURIComponent(location.hash.slice(1)), at = h ? visits.findIndex(v => v.id === h || v.place === h) : -1; if (at >= 0) { cur = at; carried = true; } else if (h) away = h; }   // a #place link, or the place the book was open at
 // Places beyond the edge of the sheet (it shows greater Tokyo only) are left off it, like hidden ones, and need no spot.
-const AWAY = ['Sekine, Maebashi'];
+const AWAY = ['Sekine, Maebashi', 'Kawahara, Maebashi'];
 TL2.places().forEach(p => { if (!AREA[p.area.en] && !p.hidden && AWAY.indexOf(p.area.en) < 0 && window.console) console.warn('Timeline map: no spot for "' + p.area.en + '". Add it to AREA in /timeline/map/map.js.'); });
 const baseMat = new THREE.MeshBasicMaterial({ color: 0xfffdf8 }), nowMat = new THREE.MeshBasicMaterial({ color: 0xc4402e }), ringMat = new THREE.MeshBasicMaterial({ color: 0xc4402e, transparent: true, opacity: .6, side: THREE.DoubleSide });
 const glowTex = (() => { const c = mk(128, 128), x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255, 205, 130, .95)'); g.addColorStop(.4, 'rgba(255, 190, 110, .35)'); g.addColorStop(1, 'rgba(255, 190, 110, 0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
