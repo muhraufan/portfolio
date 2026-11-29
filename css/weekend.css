@@ -42,7 +42,7 @@
 .twp .twp-label { margin: 0 0 6px; }
 
 .twp-body { display: grid; gap: 28px; }
-.twp[data-variant="b"] .twp-body { grid-template-columns: minmax(0, 1fr) 272px; align-items: center; gap: 40px; }
+.twp[data-variant="b"] .twp-body { grid-template-columns: minmax(0, 1fr) 272px; align-items: start; gap: 40px; }
 
 .twp-text { text-wrap: pretty; }
 .twp-text a { color: var(--text); font-weight: 500; text-decoration: underline dashed #D8D4D0; text-decoration-thickness: 2px; text-underline-offset: 4px; }
@@ -82,7 +82,7 @@
 
 /* Variant B: the sticker. Hidden in variant A. */
 .twp[data-variant="a"] .twp-side { display: none; }
-.twp-side { display: grid; justify-items: center; gap: 14px; }
+.twp-side { display: grid; justify-items: center; gap: 30px; padding-top: 6px; }
 .twp-sticker {
   display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 10px;
   width: 100%; box-sizing: border-box; padding: 10px 10px 10px 10px;
@@ -104,7 +104,43 @@
   padding: 7px 11px; border-radius: 999px; background: var(--bg2); color: var(--twp-b);
 }
 .twp-field { display: grid; gap: 4px; width: 100%; }
-.twp-field span { font-size: 11px; line-height: 1.5; color: var(--pg-dot, #84817c); }
+.twp-field { position: relative; }
+.twp-field-row { display: block; }
+.twp-q { font-size: 11px; line-height: 1.5; color: var(--pg-dot, #84817c); white-space: nowrap; }
+/* The hand-written nudge: blue, a little tilted, curling down into the field.
+   It steps aside once something is typed. */
+.twp-hint {
+  position: absolute; right: 2px; bottom: 28px; display: inline-flex; align-items: flex-end; gap: 0; pointer-events: none;
+  font-family: "Gabarito", "Plus Jakarta Sans", system-ui, sans-serif;
+  font-size: 13px; font-weight: 600; line-height: 1; color: var(--twp-b); white-space: nowrap;
+  transform: rotate(-4deg); transform-origin: right bottom;
+  transition: opacity 180ms ease, transform 220ms var(--ease-out-strong, cubic-bezier(0.23, 1, 0.32, 1));
+}
+.twp-hint .lang-stack { display: inline-grid; justify-items: end; margin-bottom: 30px; }
+.twp-hint svg { width: 22px; height: 34px; flex: 0 0 auto; margin-left: 2px; overflow: visible; }
+.twp-hint path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.twp.has-name .twp-hint { opacity: 0; transform: rotate(-4deg) translateY(4px); }
+
+/* The join link: folds open under the field once there's a name (height, not a slide). */
+.twp-cta { display: grid; grid-template-rows: 0fr; width: 100%; margin-top: -18px; opacity: 0;
+  transition: grid-template-rows 320ms var(--ease-out-strong, cubic-bezier(0.23, 1, 0.32, 1)), margin-top 320ms var(--ease-out-strong, cubic-bezier(0.23, 1, 0.32, 1)), opacity 200ms ease; }
+.twp.has-name .twp-cta { grid-template-rows: 1fr; margin-top: 0; opacity: 1; transition-delay: 0ms, 0ms, 80ms; }
+.twp-cta-in { min-height: 0; overflow: hidden; display: grid; gap: 10px; }
+.twp-cta-line { margin: 0; font-size: 13px; line-height: 1.6; color: var(--pg-bio, #6F6F6F); text-wrap: pretty; }
+.twp-cta-line b { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.twp-cta-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  justify-self: start; height: 40px; margin: 0 0 4px; padding: 0 16px 0 18px; border-radius: 999px; line-height: 1;
+  background: var(--twp-ink); color: #fff; font-size: 13px; font-weight: 600; text-decoration: none;
+  transition: transform 150ms var(--ease-out, ease);
+}
+.twp-cta-btn .lang-stack { display: inline-grid; align-items: center; justify-items: start; line-height: 1; }
+.twp-cta-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform 180ms var(--ease-out, ease); }
+.twp-cta-btn:hover svg { transform: translate(1px, -1px); }
+.twp-cta-btn:active { transform: scale(0.96); }
+.twp-cta-btn:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+[data-theme="dark"] .twp-cta-btn { background: #F4EFE4; color: #17150F; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .twp-cta-btn { background: #F4EFE4; color: #17150F; } }
 .twp-field input {
   width: 100%; box-sizing: border-box; height: 36px; padding: 0 12px;
   font: inherit; font-size: 13px; color: var(--text);
@@ -121,7 +157,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .twp.is-seen .twp-mark, .twp-sticker { transition: none; }
+  .twp.is-seen .twp-mark, .twp-sticker, .twp-hint, .twp-cta { transition: none; }
   .twp.is-armed:not(.is-seen) .twp-mark { background-size: 100% 100%; }
 }
 .twp-sticker-name [hidden] { display: none !important; }
