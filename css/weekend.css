@@ -29,24 +29,22 @@
     0 8px 16px -4px rgba(42, 36, 24, 0.08),
     0 22px 36px -12px rgba(42, 36, 24, 0.14);
   --twp-shadow-lift:
-    0 0 0 0.5px rgba(42, 36, 24, 0.10),
-    0 1px 1px rgba(42, 36, 24, 0.05),
-    0 4px 8px -2px rgba(42, 36, 24, 0.07),
-    0 14px 24px -6px rgba(42, 36, 24, 0.10),
-    0 30px 48px -16px rgba(42, 36, 24, 0.18);
+    0 4px 8px -2px rgba(42, 36, 24, 0.04),
+    0 14px 24px -6px rgba(42, 36, 24, 0.05),
+    0 30px 48px -16px rgba(42, 36, 24, 0.10);
   margin: 0 0 64px;
   color: var(--text);
 }
 [data-theme="dark"] .twp {
   --twp-card: #1F1D19;
   --twp-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.08), inset 0 0.5px 0 rgba(255, 255, 255, 0.06), 0 2px 4px -1px rgba(0, 0, 0, 0.4), 0 12px 28px -8px rgba(0, 0, 0, 0.6);
-  --twp-shadow-lift: 0 0 0 0.5px rgba(255, 255, 255, 0.1), inset 0 0.5px 0 rgba(255, 255, 255, 0.07), 0 4px 8px -2px rgba(0, 0, 0, 0.45), 0 20px 40px -12px rgba(0, 0, 0, 0.7);
+  --twp-shadow-lift: 0 4px 8px -2px rgba(0, 0, 0, 0.2), 0 20px 40px -12px rgba(0, 0, 0, 0.45);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) .twp {
     --twp-card: #1F1D19;
     --twp-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.08), inset 0 0.5px 0 rgba(255, 255, 255, 0.06), 0 2px 4px -1px rgba(0, 0, 0, 0.4), 0 12px 28px -8px rgba(0, 0, 0, 0.6);
-    --twp-shadow-lift: 0 0 0 0.5px rgba(255, 255, 255, 0.1), inset 0 0.5px 0 rgba(255, 255, 255, 0.07), 0 4px 8px -2px rgba(0, 0, 0, 0.45), 0 20px 40px -12px rgba(0, 0, 0, 0.7);
+    --twp-shadow-lift: 0 4px 8px -2px rgba(0, 0, 0, 0.2), 0 20px 40px -12px rgba(0, 0, 0, 0.45);
   }
 }
 
@@ -98,13 +96,21 @@
   transform: rotate(-2.5deg);
   /* keeps the rotated edge and its shadow anti-aliased instead of stair-stepped */
   backface-visibility: hidden; outline: 1px solid transparent;
-  cursor: text;
-  transition: transform 360ms var(--twp-ease), box-shadow 360ms var(--twp-ease);
+  cursor: text; position: relative;
+  transition: transform 360ms var(--twp-ease);
+}
+/* the lifted shadow lives on its own layer and only fades, so lifting never repaints the card */
+.twp-sticker::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: var(--twp-shadow-lift); opacity: 0;
+  transition: opacity 360ms var(--twp-ease);
 }
 @media (hover: hover) and (pointer: fine) {
-  .twp-sticker:hover { transform: rotate(-1.75deg) translateY(-1px); box-shadow: var(--twp-shadow-lift); }
+  .twp-sticker:hover { transform: rotate(-1.75deg) translateY(-1px); }
+  .twp-sticker:hover::after { opacity: 1; }
 }
-.twp-sticker:focus-within { transform: rotate(-1deg) translateY(-2px); box-shadow: var(--twp-shadow-lift); }
+.twp-sticker:focus-within { transform: rotate(-1deg) translateY(-2px); }
+.twp-sticker:focus-within::after { opacity: 1; }
 .twp-sticker-icon { width: 52px; height: 52px; }
 .twp-sticker-meta { display: grid; gap: 2px; min-width: 0; }
 
@@ -189,6 +195,7 @@ html:not([data-lang="ja"]) .twp-cta-btn .lang-layer[lang="ja"], html[data-lang="
 }
 .twp.is-named .twp-cta-btn { transition-delay: 90ms; }
 .twp.is-arriving .twp-cta-line, .twp.is-arriving .twp-cta-btn { transform: translateY(6px); transition: none; }
+.twp.is-named.is-settled .twp-cta-btn { transition: opacity 280ms ease, transform 150ms var(--twp-ease), filter 280ms ease; transition-delay: 0ms; }
 .twp.is-named .twp-cta-btn:active { transform: scale(0.96); transition: transform 120ms ease; }
 
 @media (max-width: 600px) {
@@ -197,7 +204,7 @@ html:not([data-lang="ja"]) .twp-cta-btn .lang-layer[lang="ja"], html[data-lang="
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .twp.is-seen .twp-mark, .twp-sticker, .twp-hint, .twp-cta-line, .twp-cta-btn, .twp-sticker-get { transition: opacity 160ms ease !important; }
+  .twp.is-seen .twp-mark, .twp-sticker, .twp-sticker::after, .twp-hint, .twp-cta-line, .twp-cta-btn, .twp-sticker-get { transition: opacity 160ms ease !important; }
   .twp.is-armed:not(.is-seen) .twp-mark { background-size: 100% 100%; }
   .twp.is-armed .twp-draw { stroke-dashoffset: 0; }
   .twp.is-armed .twp-hint > span { opacity: 1; transform: none; }

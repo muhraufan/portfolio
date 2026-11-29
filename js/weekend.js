@@ -27,16 +27,25 @@
   ph();
   new MutationObserver(ph).observe(html, { attributes: true, attributeFilter: ['data-lang'] });
 
-  var names = s.querySelectorAll('.twp-cta-name'), timer = 0;
+  var names = s.querySelectorAll('.twp-cta-name'), timer = 0, settle = 0, leftAt = 0;
   function named(on) {
     if (on === s.classList.contains('is-named')) return;
+    clearTimeout(settle);
+    s.classList.remove('is-settled');
     if (on) {
-      s.classList.add('is-arriving');
-      void cta.offsetWidth;            // start the line and button from just below
+      // a fresh arrival starts from just below; one that comes back mid-exit
+      // just turns around from wherever it is
+      if (Date.now() - leftAt > 200) {
+        s.classList.add('is-arriving');
+        void cta.offsetWidth;
+      }
       s.classList.add('is-named');
       s.classList.remove('is-arriving');
+      // once it has arrived, the button drops its entrance delay so presses feel immediate
+      settle = setTimeout(function () { s.classList.add('is-settled'); }, 560);
     } else {
       s.classList.remove('is-named');
+      leftAt = Date.now();
     }
     cta.inert = !on;
   }
@@ -56,7 +65,13 @@
   if (jump) jump.addEventListener('click', function (e) {
     e.preventDefault();
     s.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
-    if (window.matchMedia('(pointer: fine)').matches) setTimeout(function () { input.focus({ preventScroll: true }); }, reduce ? 0 : 450);
+    if (!window.matchMedia('(pointer: fine)').matches) return;
+    // hand over the pen when the scroll actually ends (timer as a fallback)
+    var done = false;
+    function pen() { if (done) return; done = true; input.focus({ preventScroll: true }); }
+    if (reduce) return pen();
+    if ('onscrollend' in window) window.addEventListener('scrollend', pen, { once: true });
+    setTimeout(pen, 'onscrollend' in window ? 1200 : 600);
   });
 
   input.addEventListener('keydown', function (e) {
