@@ -4,7 +4,7 @@
    app sticker. Like the postcard's back, you write straight onto the object:
    the sticker's title is the field. Below it, one reserved slot holds the hint
    and, once the app has a name, the way in — so nothing on the page moves.
-   Default is B (sticker); /?twp=a shows the plain margin note. */
+*/
 
 @font-face {
   font-family: "Gabarito";
@@ -52,8 +52,7 @@
 
 .twp .twp-label { margin: 0 0 6px; }
 
-.twp-body { display: grid; gap: 28px; }
-.twp[data-variant="b"] .twp-body { grid-template-columns: minmax(0, 1fr) 264px; align-items: start; column-gap: 56px; }
+.twp-body { display: grid; grid-template-columns: minmax(0, 1fr) 264px; align-items: start; column-gap: 56px; }
 
 .twp-text { text-wrap: pretty; }
 .twp-text a { color: var(--text); font-weight: 500; text-decoration: underline dashed var(--pg-muted, #D8D4D0); text-decoration-thickness: 2px; text-underline-offset: 4px; }
@@ -88,8 +87,7 @@
 .twp-link:hover svg { transform: translate(1px, -1px); }
 .twp-link:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 4px; }
 
-/* ---------- B: the sticker ---------- */
-.twp[data-variant="a"] .twp-side { display: none; }
+/* ---------- the sticker ---------- */
 .twp-side { display: grid; gap: 14px; padding-top: 4px; }
 
 /* radius 18 ≈ the 6px inner rounding of the GET pill's box + 12 padding */
@@ -194,7 +192,7 @@ html:not([data-lang="ja"]) .twp-cta-btn .lang-layer[lang="ja"], html[data-lang="
 .twp.is-named .twp-cta-btn:active { transform: scale(0.96); transition: transform 120ms ease; }
 
 @media (max-width: 600px) {
-  .twp[data-variant="b"] .twp-body { grid-template-columns: minmax(0, 1fr); row-gap: 36px; }
+  .twp-body { grid-template-columns: minmax(0, 1fr); row-gap: 36px; }
   .twp-side { width: 100%; max-width: 300px; justify-self: center; }
 }
 
