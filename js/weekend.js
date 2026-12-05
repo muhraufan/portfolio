@@ -59,21 +59,6 @@
     // let them finish the word before answering
     timer = setTimeout(function () { named(true); }, s.classList.contains('is-named') ? 0 : 420);
   });
-  // the shelf's "Your app" slot: glide down and hand over the pen
-  // (with a mouse only; on a phone, focusing would throw up the keyboard mid-scroll)
-  var jump = document.querySelector('[data-twp-jump]');
-  if (jump) jump.addEventListener('click', function (e) {
-    e.preventDefault();
-    s.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' });
-    if (!window.matchMedia('(pointer: fine)').matches) return;
-    // hand over the pen when the scroll actually ends (timer as a fallback)
-    var done = false;
-    function pen() { if (done) return; done = true; input.focus({ preventScroll: true }); }
-    if (reduce) return pen();
-    if ('onscrollend' in window) window.addEventListener('scrollend', pen, { once: true });
-    setTimeout(pen, 'onscrollend' in window ? 1200 : 600);
-  });
-
   input.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && input.value.trim()) { clearTimeout(timer); named(true); input.blur(); }
   });
