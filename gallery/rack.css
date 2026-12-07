@@ -1,0 +1,243 @@
+/* Guestbook: the postcard rack. Tokens (--bg, --pc-paper, --pc-ink, --sh-*, --hand), the header (.g-shell, .g-nav, .g-header)
+   and the card back (.pb, .g-*) come from /gallery/gallery.css; the light menu from /css/light.css. */
+.rk-page {
+  --top: 112px;                                  /* room the header takes */
+  --bot: 84px;                                   /* room the pager takes */
+  --tiers: 3;
+  --g: clamp(12px, 1.7vw, 22px);                 /* between two cards, and from a card to the corner wire */
+  --tag: 44px;                                   /* a tier is a card plus this: the stack above it, the tag below */
+  /* a postcard is as big as the screen allows: three tiers fill the height, one side fills the width */
+  --cw: min(calc((100vw - 20px) / 2.29 - var(--g) * 1.5), calc(((100dvh - var(--top) - var(--bot) - 44px) / var(--tiers) - var(--tag)) / .75), 244px);
+  --ch: calc(var(--cw) * .75);
+  --F: calc(var(--cw) * 2 + var(--g) * 3);       /* one side of the rack */
+  --ap: calc(var(--F) / 2);
+  --tier: calc(var(--ch) + var(--tag));
+  --H: calc(var(--tier) * var(--tiers));
+  --mid: calc(var(--top) + (100dvh - var(--top) - var(--bot)) / 2);
+  --wire: color-mix(in srgb, var(--pc-ink) 30%, var(--bg));
+  --wire-hi: color-mix(in srgb, var(--pc-ink) 14%, var(--bg));
+  --metal: color-mix(in srgb, var(--pc-paper) 90%, var(--pc-ink));
+  --edge: color-mix(in srgb, var(--pc-ink) 14%, transparent);
+  --front-paper: #fbf8f1;
+  --paper-edge: rgba(42, 36, 24, .2);
+  /* the wall behind takes the rack's shadow; each light throws it its own way */
+  --sh-x: .16; --sh-y: 26px; --sh-o: .09; --sh-c: #3d3a36; --sh-m: 1; --gl-o: .3;
+  position: relative; height: 100dvh; min-height: 0; overflow: hidden;
+}
+html[data-tod="morning"] .rk-page { --sh-x: .27; --sh-y: 16px; --sh-o: .085; --sh-c: #3b4a5e; }
+html[data-tod="golden"] .rk-page { --sh-x: -.32; --sh-y: 12px; --sh-o: .13; --sh-c: #7a4418; --gl-o: .36; }
+html[data-tod="night"] .rk-page { --sh-x: .1; --sh-y: 34px; --sh-o: .55; --sh-c: #000; --gl-o: .16; }
+@media (max-width: 640px) { .rk-page { --top: 96px; } }
+@media (max-width: 760px) { .rk-page { --sh-m: .22; } }        /* no wall to either side of the rack on a phone: the shadow stays behind it */
+html[data-theme="dark"] .rk-page { --front-paper: #ebe2d1; --wire: color-mix(in srgb, var(--pc-ink) 52%, var(--bg)); --wire-hi: color-mix(in srgb, var(--pc-ink) 74%, var(--bg)); --paper-edge: rgba(0, 0, 0, .5); }
+
+/* ---------- what sits over the rack ---------- */
+.rk-top, .rk-foot { position: absolute; left: 0; right: 0; z-index: 5; pointer-events: none; }
+.rk-top { top: 0; }
+/* the page's own colour behind the header, so no wire runs through its words; it lets go just above the first cards */
+.rk-top::before { content: ''; position: absolute; inset: 0 0 auto; height: calc(var(--top) + 26px); z-index: -1;
+  background: linear-gradient(var(--bg) 0, var(--bg) calc(100% - 36px), color-mix(in srgb, var(--bg) 0%, transparent)); }
+/* the site's header, in its own column, set as close to the top as it is on the Timeline: the rack needs the height */
+.rk-top .g-shell { padding-top: 30px; }
+.rk-top .g-nav { margin-bottom: 14px; }
+.rk-top .g-header { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
+.rk-top .g-count { text-align: right; }
+.g-nav > *, .rk-pager > * { pointer-events: auto; }
+@media (max-width: 640px) { .rk-top .g-shell { padding-top: 14px; } .rk-top .g-nav { margin-bottom: 10px; } }
+
+.rk-foot { bottom: 0; padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+.rk-foot::before { content: ''; position: absolute; inset: auto 0 0; height: calc(var(--bot) + 10px); z-index: -1;
+  background: linear-gradient(color-mix(in srgb, var(--bg) 0%, transparent), var(--bg) 40%); }
+.rk-pager { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.rk-where { min-width: 9.5em; text-align: center; font-size: 13px; line-height: 1.6; color: var(--text2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rk-where .g-dot { margin: 0 8px; }
+.rk-turn { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--text2); cursor: pointer; display: grid; place-items: center;
+  transition: background-color 160ms ease, color 160ms ease, scale 120ms var(--ease-out), opacity 160ms ease; }
+.rk-turn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.rk-turn:hover { background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); }
+.rk-turn:active { scale: .96; }
+.rk-turn:disabled { opacity: .28; pointer-events: none; }
+.rk-turn:focus-visible, .rk-btn:focus-visible { outline: 1.5px dashed currentColor; outline-offset: 2px; }
+
+/* ---------- the rack: a square wire spinner on a pole ---------- */
+.rk-stage { position: absolute; inset: 0; display: block; perspective: calc(var(--F) * 4.6); perspective-origin: 50% var(--mid);
+  touch-action: none; cursor: grab; outline: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
+.rk-stage.is-drag { cursor: grabbing; }
+/* at night a lamp warms the wall */
+.rk-stage::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 400ms ease;
+  background: radial-gradient(64% 52% at 50% var(--mid), rgba(255, 190, 110, .11), rgba(255, 190, 110, 0) 72%); }
+html[data-tod="night"] .rk-stage::before { opacity: 1; }
+.rk-shadow { position: absolute; left: 50%; top: 0; bottom: 0; width: 0; pointer-events: none; opacity: var(--sh-o);
+  translate: calc(var(--F) * var(--sh-x) * var(--sh-m)) var(--sh-y); transition: translate 500ms var(--ease-out), opacity 400ms ease; }
+.rk-shadow i { position: absolute; background-color: var(--sh-c); filter: blur(calc(var(--F) * .04)); }
+.rk-sh-body { left: calc(var(--F) / -2); width: var(--F); top: calc(var(--mid) - var(--H) / 2); height: var(--H); background: none !important; will-change: transform;
+  background-image: repeating-linear-gradient(to bottom, transparent 0 14px, var(--sh-c) 14px calc(14px + var(--ch)), transparent calc(14px + var(--ch)) var(--tier)) !important; }
+.rk-sh-pole { left: -10px; width: 20px; top: -10%; bottom: -10%; opacity: .7; }
+/* the world holds what stands still (the pole) and the part that turns */
+.rk-world { position: absolute; left: calc(50% - var(--ap)); top: calc(var(--mid) - var(--H) / 2); width: var(--F); height: var(--H); transform-style: preserve-3d;
+  transform: translateZ(calc(var(--ap) * -1)) rotateX(-3deg); }
+.rk-pole { position: absolute; left: calc(50% - 8px); top: -120vh; bottom: -120vh; width: 16px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--metal) 76%, #000) 0, var(--metal) 32%, color-mix(in srgb, var(--metal) 84%, #fff) 50%, color-mix(in srgb, var(--metal) 78%, #000) 100%);
+  box-shadow: 0 0 0 .5px var(--edge); }
+.rk-rack { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateY(0deg); will-change: transform; }
+/* four upright wires at the corners; each keeps facing you as the rack turns */
+.rk-up { position: absolute; left: calc(50% - 1.25px); top: -120vh; bottom: -120vh; width: 2.5px;
+  background: linear-gradient(90deg, var(--wire-hi), var(--wire));
+  translate: calc(var(--ap) * var(--sx)) 0 calc(var(--ap) * var(--sz)); }
+/* a side is only a frame for its pockets: it takes no clicks itself, or it would swallow some meant for a pocket lying in the same plane */
+.rk-face { position: absolute; inset: 0; pointer-events: none; transform-style: preserve-3d; transform: rotateY(var(--ry)) translateZ(var(--ap));
+  display: grid; grid-template-columns: repeat(2, var(--cw)); grid-auto-rows: var(--tier); column-gap: var(--g); justify-content: center; }
+/* a rail under every tier ties the pockets of one side together */
+.rk-rail { position: absolute; left: 0; right: 0; top: calc(var(--tier) * var(--t) + 14px + var(--ch) + 1px); height: 2.5px;
+  background: linear-gradient(var(--wire-hi), var(--wire)); }
+
+/* ---------- a pocket: a stack of one postcard, held by a wire ---------- */
+.rk-pocket { all: unset; box-sizing: border-box; position: relative; display: block; width: var(--cw); height: var(--tier); pointer-events: auto; transform-style: preserve-3d; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.rk-pocket.is-empty { pointer-events: none; }
+.rk-face.is-far .rk-pocket { visibility: hidden; }            /* the sides turned away keep only their wires: nothing peeks from behind */
+/* stacks lag behind a turn and rock back when the rack stops: the script sets each one's `rotate` */
+.rk-lean { position: absolute; left: 0; right: 0; top: 14px; height: var(--ch); transform-style: preserve-3d; transform-origin: 50% 100%;
+  transform: translateZ(6px) rotateX(4deg); }
+.rk-card { position: absolute; inset: 0; border-radius: 3px; transform-style: preserve-3d; background: var(--front-paper);
+  box-shadow: 0 0 0 .5px var(--paper-edge), 0 1px 2px rgba(42, 36, 24, .12);
+  transition: translate 240ms var(--ease-out), scale 160ms var(--ease-out); }
+/* the cards behind the first show as paper edges above it */
+.rk-card.rk-n2 { box-shadow: 0 0 0 .5px var(--paper-edge), 0 1px 2px rgba(42, 36, 24, .12), 0 -2.5px 0 -.5px var(--front-paper), 0 -3px 0 -.5px var(--paper-edge); }
+.rk-card.rk-n3 { box-shadow: 0 0 0 .5px var(--paper-edge), 0 1px 2px rgba(42, 36, 24, .12), 0 -2.5px 0 -.5px var(--front-paper), 0 -3px 0 -.5px var(--paper-edge), 0 -5px 0 -1.5px var(--front-paper), 0 -5.5px 0 -1.5px var(--paper-edge); }
+.rk-card.rk-n4 { box-shadow: 0 0 0 .5px var(--paper-edge), 0 1px 2px rgba(42, 36, 24, .12), 0 -2.5px 0 -.5px var(--front-paper), 0 -3px 0 -.5px var(--paper-edge), 0 -5px 0 -1.5px var(--front-paper), 0 -5.5px 0 -1.5px var(--paper-edge), 0 -7.5px 0 -2.5px var(--front-paper), 0 -8px 0 -2.5px var(--paper-edge); }
+.rk-card img, .rk-card .rk-tint { transform: translateZ(.4px); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.rk-card img { position: absolute; inset: 4.5%; width: 91%; height: 91%; object-fit: cover; display: block; border-radius: 1px; }
+/* glossy card: a band of light crosses it as its side passes you. The band is a strip moved by transform (the script sets it), so a turn repaints nothing */
+.rk-gl { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; transform: translateZ(.9px); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.rk-gl > i { position: absolute; top: -12%; bottom: -12%; left: 0; width: 60%; transform: translateX(-101%); will-change: transform;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0) 12%, rgba(255, 255, 255, var(--gl-o)) 50%, rgba(255, 255, 255, 0) 88%); }
+/* a side darkens as it turns away from the light (the script sets the opacity) */
+.rk-shade { position: absolute; inset: 0; border-radius: inherit; background: #1a140c; opacity: 0; pointer-events: none; transform: translateZ(.8px); }
+html[data-theme="dark"] .rk-shade { background: #000; }
+.rk-card.is-out { visibility: hidden; }
+@media (hover: hover) and (pointer: fine) {
+  .rk-stage:not(.is-drag) .rk-face.is-front .rk-pocket:hover .rk-card { translate: 0 -9px; }
+}
+.rk-face.is-front .rk-pocket:active .rk-card { scale: .98; }
+.rk-pocket:focus-visible .rk-card { outline: 2px solid var(--text); outline-offset: 3px; }
+/* the wire that holds the stack in */
+.rk-wire { position: absolute; left: 6%; right: 6%; bottom: -1px; height: 24%; border: 1.5px solid var(--wire); border-radius: 4px 4px 2px 2px; box-shadow: 0 1px 0 rgba(42, 36, 24, .1); transform: translateZ(9px); pointer-events: none; }
+/* the tag under the wire says where Raufan was, and how many cards wait there */
+.rk-tag { position: absolute; left: 0; right: 0; top: calc(14px + var(--ch) + 8px); display: flex; justify-content: center; transform: translateZ(10px); pointer-events: none;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden; opacity: 0; transition: opacity 200ms ease; }
+.rk-face.is-front .rk-tag { opacity: 1; }
+.rk-tag > span { display: flex; align-items: baseline; gap: 6px; max-width: 100%; padding: 2px 8px; border-radius: 4px;
+  transform-origin: 50% -7px;                                    /* it hangs from the rail, so it swings (the script sets `rotate`) */
+  background: var(--metal); box-shadow: 0 0 0 .5px var(--edge), 0 1px 2px rgba(42, 36, 24, .14);
+  font-size: 11px; line-height: 1.5; font-weight: 500; letter-spacing: .01em; color: var(--pc-ink); }
+.rk-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .86; }
+.rk-n { flex: none; font-variant-numeric: tabular-nums; opacity: .5; }
+/* the pocket that waits for the visitor's own card: a blank postcard */
+.rk-leave .rk-card { background: var(--pc-paper); display: grid; place-items: center; color: var(--pc-ink); }
+.rk-blank-stamp { position: absolute; right: 8%; top: 10%; width: 16%; aspect-ratio: 5 / 6; border-radius: 2px; border: 1.5px dashed color-mix(in srgb, var(--pc-ink) 32%, transparent); }
+.rk-leave .rk-card svg { position: relative; width: 34px; height: 34px; padding: 8px; border-radius: 50%; background: color-mix(in srgb, var(--pc-ink) 9%, var(--pc-paper)); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; translate: 0 -10%;
+  transition: scale 200ms var(--ease-out), background-color 160ms ease; }
+@media (hover: hover) and (pointer: fine) { .rk-face.is-front .rk-leave:hover .rk-card svg { scale: 1.08; background: color-mix(in srgb, var(--pc-ink) 14%, var(--pc-paper)); } }
+.rk-leave .rk-name { opacity: 1; }
+@media (max-width: 480px) { .rk-tag > span { font-size: 10px; padding: 2px 6px; } }
+
+/* a note from before "Last seen": its own card colour and pattern */
+.rk-tint { position: absolute; inset: 0; border-radius: inherit; background-color: var(--tint); }
+.rk-tint::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--pat, none); opacity: var(--pat-o, .3); }
+
+/* ---------- reading a postcard ---------- */
+.rk-view { position: fixed; inset: 0; z-index: 50; pointer-events: none; }      /* a card flying home is not in the way of the rack */
+.rk-view.is-open { pointer-events: auto; }
+.rk-view[hidden] { display: none; }
+.rk-dim { position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 86%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); opacity: 0; transition: opacity 280ms ease; }
+.rk-view.is-in .rk-dim { opacity: 1; }
+.rk-cap { position: absolute; left: 16px; right: 16px; text-align: center; font-size: 13px; line-height: 1.6; color: var(--text2); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.rk-cap b { font-weight: 500; color: var(--text); }
+.rk-cap, .rk-bar, .rk-ply { opacity: 0; transition: opacity 180ms ease; }
+.rk-view.is-in .rk-cap, .rk-view.is-in .rk-bar { opacity: 1; transition-delay: 260ms; }
+.rk-view.is-in .rk-ply.is-on { opacity: 1; transition-delay: 420ms; }
+.rk-deck { position: absolute; perspective: 1800px; }
+/* the rest of the pocket waits under the card you hold */
+.rk-ply { position: absolute; inset: 0; border-radius: 8px; background: var(--pc-paper); box-shadow: 0 0 0 .5px var(--paper-edge), 0 6px 18px -8px rgba(42, 36, 24, .3); }
+.rk-ply-1 { transform: translate(3px, 6px) rotate(1.3deg); }
+.rk-ply-2 { transform: translate(-4px, 10px) rotate(-1.5deg); }
+.rk-fly { position: absolute; inset: 0; transform-style: preserve-3d; outline: none; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; will-change: transform; }
+.rk-fly.is-drag { cursor: grabbing; }
+.rk-tilt { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 200ms ease-out; }
+.rk-flipper { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateY(180deg); transition: transform 480ms var(--ease-out); }
+.rk-side { position: absolute; inset: 0; border-radius: 8px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: var(--sh-lg); }
+.rk-front { background: var(--front-paper); }
+.rk-front img { position: absolute; inset: 4.5%; width: 91%; height: 91%; object-fit: cover; display: block; border-radius: 2px; }
+.rk-front figcaption { position: absolute; left: 6.5%; bottom: 7%; max-width: 87%; padding: 4px 9px; border-radius: 999px; background: color-mix(in srgb, var(--front-paper) 88%, transparent); color: #2a2827;
+  font-size: 10px; letter-spacing: .1em; text-transform: uppercase; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rk-backside { transform: rotateY(180deg); background: var(--pc-paper); color: var(--pc-ink); container-type: inline-size; }
+.rk-backside .pb-actions { display: none; }
+.rk-fly:focus-visible .rk-side { outline: 2px solid var(--text); outline-offset: 4px; }
+
+.rk-bar { position: absolute; left: 50%; translate: -50% 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rk-acts { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.rk-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 40px; padding: 0 16px; border: 0; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); font: inherit; font-size: 13px; font-weight: 500; line-height: 1;
+  transition: background-color 160ms ease, scale 120ms var(--ease-out); }
+.rk-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: .7; }
+.rk-btn:hover { background: color-mix(in srgb, var(--text) 12%, transparent); }
+.rk-btn:active { scale: .96; }
+#rk-flip { min-width: 132px; }
+.rk-btn[hidden] { display: none; }
+.rk-btn-ink { display: inline-grid; place-items: center; background: var(--text); color: var(--bg); min-width: 96px; transition: background-color 160ms ease, opacity 160ms ease, scale 120ms var(--ease-out); }
+.rk-btn-ink:hover { background: color-mix(in srgb, var(--text) 86%, var(--bg)); }
+.rk-btn-ink:disabled { opacity: .32; cursor: default; scale: none; }
+.rk-btn-ink:disabled:hover { background: var(--text); }
+/* its two labels share one place, so the button keeps its width when "Post it" gives way to "Posting" */
+.rk-btn-ink > span { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 7px; transition: opacity 160ms ease, translate 200ms var(--ease-out), filter 160ms ease; }
+.rk-post-b { opacity: 0; translate: 0 6px; filter: blur(2px); }
+.rk-btn-ink.is-busy .rk-post-a { opacity: 0; translate: 0 -6px; filter: blur(2px); }
+.rk-btn-ink.is-busy .rk-post-b { opacity: 1; translate: none; filter: none; }
+.rk-btn-ink.is-busy:disabled { opacity: .82; }                      /* at work, not unavailable */
+.rk-spin { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, currentColor 28%, transparent); border-top-color: currentColor; }
+.rk-btn-ink.is-busy .rk-spin { animation: rk-spin .6s linear infinite; }
+@keyframes rk-spin { to { rotate: 360deg; } }
+.rk-view.is-sent .rk-bar { opacity: 0; pointer-events: none; transition-delay: 0s; }
+
+/* ---------- writing one: the same card back, with fields where the words go ---------- */
+.rk-fly.is-write { cursor: default; }
+/* the blank side is the pocket's card, --k times larger: its stamp box and its plus are drawn to match, so nothing changes as it lifts */
+.rk-front.is-blank { background: var(--pc-paper); color: var(--pc-ink); }
+.rk-front.is-blank .rk-blank-stamp { border-width: calc(1.5px * var(--k, 3)); border-radius: calc(2px * var(--k, 3)); }
+.rk-front.is-blank svg { position: absolute; left: 50%; top: 50%; width: calc(34px * var(--k, 3)); height: calc(34px * var(--k, 3)); padding: calc(8px * var(--k, 3)); translate: -50% -60%; border-radius: 50%;
+  background: color-mix(in srgb, var(--pc-ink) 9%, var(--pc-paper)); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.rk-write, .rk-write textarea, .rk-write input { user-select: text; -webkit-user-select: text; }
+.rk-write textarea.pb-text, .rk-write input.pb-name { display: block; width: 100%; margin: 0; border: 0; border-radius: 0; outline: 0; color: inherit; background-color: transparent; -webkit-appearance: none; appearance: none; }
+.rk-write textarea.pb-text { height: 68px; padding: 0; resize: none; overflow: hidden; }
+.rk-write input.pb-name { text-overflow: clip; transition: box-shadow 160ms ease; }
+.rk-write ::placeholder { color: color-mix(in srgb, var(--pc-ink) 36%, transparent); opacity: 1; }
+.rk-write input.pb-name:focus { box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--pc-ink) 70%, transparent); }
+.rk-write .pb-sigbox { transition: box-shadow 160ms ease; }
+.rk-write canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.rk-sig-hint { position: absolute; left: 0; bottom: 6px; font-family: var(--hand); font-size: 20px; line-height: 1.25; letter-spacing: 0; color: color-mix(in srgb, var(--pc-ink) 36%, transparent); pointer-events: none; transition: opacity 160ms ease; }
+.rk-write.has-sig .rk-sig-hint { opacity: 0; }
+.rk-write.is-posted ::placeholder { color: transparent; }
+.rk-write.is-posted .rk-sig-hint, .rk-write.is-posted .rk-clear { display: none; }
+.rk-write.is-posted canvas { pointer-events: none; }
+.rk-clear { position: absolute; right: -10px; bottom: calc(100% - 5px); padding: 7px 10px;   /* on the line of the "Signature" label */ border: 0; border-radius: 999px; background: none; color: var(--pc-ink); cursor: pointer; font: inherit; font-size: 11px; line-height: 1.5; letter-spacing: .14em; text-transform: uppercase; font-weight: 500;
+  opacity: 0; visibility: hidden; transition: opacity 160ms ease, visibility 0s 160ms, background-color 160ms ease, scale 120ms var(--ease-out); }
+.rk-clear::before { content: ''; position: absolute; inset: -6px -4px; }
+.rk-write.has-sig .rk-clear { opacity: .6; visibility: visible; transition-delay: 0s; }
+.rk-write.has-sig .rk-clear:hover { opacity: .9; background: color-mix(in srgb, var(--pc-ink) 8%, transparent); }
+.rk-clear:active { scale: .96; }
+.rk-clear:focus-visible { outline: 1.5px solid var(--pc-ink); outline-offset: 2px; }
+@container (max-width: 520px) {
+  .rk-write textarea.pb-text { height: 60px; }
+  .rk-write .pb-sig { min-height: 44px; }
+  .rk-sig-hint { bottom: 4px; }
+  .rk-clear { bottom: auto; top: -4px; }
+}
+.rk-bar .rk-turn[hidden] { display: grid; visibility: hidden; }
+@media (max-width: 380px) { .rk-btn { padding: 0 12px; } #rk-flip { min-width: 0; } }
+
+/* reduced motion: nothing travels, turns or tilts (the script fades instead); the fades that say what changed stay */
+@media (prefers-reduced-motion: reduce) {
+  .rk-card, .rk-tilt, .rk-shadow, .rk-flipper { transition-duration: 1ms !important; transition-delay: 0s !important; }
+  .rk-stage:not(.is-drag) .rk-face.is-front .rk-pocket:hover .rk-card { translate: none; }
+  .rk-btn-ink > span, .rk-btn-ink.is-busy .rk-post-a { translate: none; }
+}
