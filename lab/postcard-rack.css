@@ -1,0 +1,120 @@
+/* Postcard rack prototype. Tokens (--bg, --pc-paper, --pc-ink, --sh-*, --hand) and the card back (.pb, .g-*) come from /gallery/gallery.css. */
+.rk-page {
+  --W: clamp(252px, calc(100vw - 132px), 348px);   /* one side of the rack */
+  --g: 12px;                                         /* gap between pockets */
+  --cw: calc((var(--W) - var(--g) * 3) / 2);         /* a postcard in its pocket */
+  --ch: calc(var(--cw) * .75);
+  --lip: 26px;                                       /* how far a pocket's lip hangs below its card */
+  --ph: calc(var(--ch) + var(--lip));
+  --H: calc(var(--ph) * 3 + var(--g) * 4);
+  --ap: calc(var(--W) / 2);                          /* centre to a side; set by JS when there are more than four */
+  --board: color-mix(in srgb, var(--pc-paper) 86%, var(--pc-ink));
+  --board-2: color-mix(in srgb, var(--pc-paper) 74%, var(--pc-ink));
+  --lip-bg: color-mix(in srgb, var(--pc-paper) 95%, var(--pc-ink));
+  --edge: color-mix(in srgb, var(--pc-ink) 14%, transparent);
+  --front-paper: #fbf8f1;
+  overflow-x: hidden;
+}
+html[data-theme="dark"] .rk-page { --front-paper: #ebe2d1; }
+
+.rk-nav { display: flex; justify-content: space-between; align-items: center; gap: 16px; max-width: 720px; margin: 0 auto; padding: 24px 24px 0; font-size: 13px; }
+.rk-back { color: var(--text2); text-decoration: none; }
+.rk-back:hover { color: var(--text); }
+.rk-lights { display: flex; gap: 2px; padding: 2px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--border); }
+.rk-lights button { border: 0; background: none; padding: 5px 10px; border-radius: 999px; font-size: 12px; color: var(--text3); cursor: pointer; transition: color 160ms ease, background-color 160ms ease; }
+.rk-lights button[aria-pressed="true"] { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+@media (max-width: 480px) { .rk-lights button { padding: 5px 7px; font-size: 11px; } }
+
+.rk-head { max-width: 720px; margin: 0 auto; padding: 40px 24px 0; text-align: center; }
+.rk-kicker { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--text3); font-weight: 500; }
+.rk-head h1 { margin-top: 6px; font-size: 22px; line-height: 1.3; font-weight: 500; letter-spacing: -.01em; text-wrap: balance; }
+.rk-sub { margin-top: 6px; font-size: 13px; line-height: 1.6; color: var(--text2); font-variant-numeric: tabular-nums; min-height: 1.6em; }
+
+.rk-main { padding: 28px 0 72px; }
+.rk-row { display: flex; align-items: center; justify-content: center; gap: clamp(4px, 2vw, 28px); }
+.rk-turn { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--text2); cursor: pointer; display: grid; place-items: center;
+  transition: background-color 160ms ease, color 160ms ease, scale 120ms var(--ease-out), opacity 160ms ease; }
+.rk-turn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.rk-turn:hover { background: color-mix(in srgb, var(--text) 7%, transparent); color: var(--text); }
+.rk-turn:active { scale: .96; }
+.rk-turn:disabled { opacity: .3; pointer-events: none; }
+.rk-hint { margin-top: 20px; text-align: center; font-size: 12px; line-height: 1.6; color: var(--text3); }
+
+/* ---------- the rack ---------- */
+.rk-stage { position: relative; flex: none; width: var(--W); height: calc(var(--H) + 96px); perspective: 1500px; perspective-origin: 50% 34%;
+  touch-action: pan-y; cursor: grab; outline: none; user-select: none; -webkit-user-select: none; }
+.rk-stage.is-drag { cursor: grabbing; }
+.rk-stage:focus-visible { outline: 1.5px dashed var(--text3); outline-offset: 18px; border-radius: 8px; }
+.rk-rack { position: absolute; left: 0; top: 0; width: var(--W); height: var(--H); transform-style: preserve-3d; transform: translateZ(calc(var(--ap) * -1)) rotateX(-4deg) rotateY(0deg); will-change: transform; }
+.rk-side { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateY(var(--ry)) translateZ(var(--ap));
+  display: grid; grid-template-columns: repeat(2, var(--cw)); grid-auto-rows: var(--ph); gap: var(--g); padding: var(--g);
+  background: var(--board); box-shadow: inset 0 0 0 1px var(--edge); border-radius: 3px; }
+/* each side darkens as it turns away from the light: the board, and everything standing on it */
+.rk-side::after, .rk-card::after, .rk-lip::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #1a140c; opacity: var(--shade, 0); pointer-events: none; }
+.rk-side::after { transform: translateZ(.5px); }
+html[data-theme="dark"] :is(.rk-side, .rk-card, .rk-lip)::after { background: #000; }
+.rk-top { position: absolute; left: 0; top: calc(var(--ap) * -1); width: var(--W); height: calc(var(--ap) * 2); transform: rotateX(90deg); background: var(--lip-bg); box-shadow: inset 0 0 0 1px var(--edge); border-radius: 3px; }
+.rk-top.is-round { border-radius: 50%; left: calc(50% - var(--R)); top: calc(var(--R) * -1); width: calc(var(--R) * 2); height: calc(var(--R) * 2); }
+.rk-pole { position: absolute; left: calc(50% - 13px); top: var(--H); width: 26px; height: 64px; transform: rotateY(var(--ry)) translateZ(13px); background: var(--board-2); box-shadow: inset 0 0 0 1px var(--edge), inset 0 14px 14px -8px rgba(0, 0, 0, .28); }
+.rk-base { position: absolute; left: 12%; top: calc(var(--H) + 64px - var(--W) * .38); width: 76%; height: calc(var(--W) * .76); border-radius: 50%; transform: rotateX(90deg); background: var(--board); box-shadow: inset 0 0 0 1px var(--edge); }
+.rk-ground { position: absolute; left: -8%; right: -8%; top: calc(var(--H) + 46px); height: 44px; border-radius: 50%; background: radial-gradient(closest-side, rgba(40, 30, 14, .26), rgba(40, 30, 14, 0)); pointer-events: none; }
+html[data-theme="dark"] .rk-ground { background: radial-gradient(closest-side, rgba(0, 0, 0, .6), rgba(0, 0, 0, 0)); }
+
+/* ---------- a pocket ---------- */
+.rk-pocket { all: unset; box-sizing: border-box; position: relative; display: block; width: var(--cw); height: var(--ph); transform-style: preserve-3d; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.rk-card { position: absolute; left: 0; top: 0; width: var(--cw); height: var(--ch); border-radius: 3px; transform-origin: 50% 100%;
+  transform: translateZ(var(--z, 6px)) rotateX(3deg) translate(var(--dx, 0), var(--dy, 0)) rotate(var(--rot, 0deg));
+  background: var(--front-paper); box-shadow: 0 0 0 .5px rgba(42, 36, 24, .14), 0 1px 2px rgba(42, 36, 24, .16);
+  transition: transform 260ms var(--ease-out); }
+.rk-card img { position: absolute; inset: 4.5%; width: 91%; height: 91%; object-fit: cover; display: block; border-radius: 1px; }
+.rk-card.is-out { visibility: hidden; }
+.rk-c2 { --z: 4px; --dy: -3px; --dx: 2px; --rot: .6deg; }
+.rk-c3 { --z: 2px; --dy: -6px; --dx: -2px; --rot: -.7deg; }
+@media (hover: hover) and (pointer: fine) {
+  .rk-stage:not(.is-drag) .rk-pocket:hover .rk-c1 { --dy: -9px; }
+}
+.rk-pocket:active .rk-c1 { --dy: -5px; }
+.rk-pocket:focus-visible .rk-lip { outline: 1.5px solid var(--text); outline-offset: 2px; }
+/* the lip: a paper strip the cards stand behind; it carries the pocket's label */
+.rk-lip { position: absolute; left: -5px; right: -5px; bottom: 0; height: calc(var(--lip) + 14px); transform: translateZ(11px);
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 9px;
+  background: var(--lip-bg); border-radius: 2px; box-shadow: 0 0 0 .5px var(--edge), 0 -1px 2px rgba(42, 36, 24, .14), 0 2px 3px -1px rgba(42, 36, 24, .2);
+  font-size: 9.5px; line-height: 1.3; letter-spacing: .08em; text-transform: uppercase; font-weight: 500; color: var(--pc-ink); }
+.rk-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .72; }
+.rk-n { flex: none; font-variant-numeric: tabular-nums; opacity: .5; }
+.rk-pocket.is-empty { cursor: default; }
+.rk-pocket.is-empty .rk-lip { justify-content: center; }
+.rk-pocket.is-empty .rk-name { opacity: .32; }
+/* the pocket that waits for the visitor's own card */
+.rk-leave .rk-card::after { display: none; }
+.rk-leave .rk-card { background: none; box-shadow: none; border: 1.5px dashed color-mix(in srgb, var(--pc-ink) 34%, transparent); display: grid; place-items: center; color: var(--pc-ink); }
+.rk-leave .rk-card svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; opacity: .5; translate: 0 -6px; }
+.rk-leave .rk-name { opacity: .9; }
+
+/* a note from before "Last seen": its own card colour and pattern */
+.rk-tint { position: absolute; inset: 0; border-radius: inherit; background-color: var(--tint); }
+.rk-tint::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--pat, none); opacity: var(--pat-o, .3); }
+
+/* ---------- reading a postcard ---------- */
+.rk-view { position: fixed; inset: 0; z-index: 50; perspective: 1800px; }
+.rk-view[hidden] { display: none; }
+.rk-dim { position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 78%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); opacity: 0; transition: opacity 260ms ease; }
+.rk-view.is-in .rk-dim { opacity: 1; }
+.rk-cap, .rk-under { position: absolute; left: 0; right: 0; display: flex; justify-content: center; align-items: baseline; font-size: 13px; line-height: 1.6; color: var(--text2); white-space: nowrap;
+  opacity: 0; transition: opacity 200ms ease; }
+.rk-view.is-in .rk-cap, .rk-view.is-in .rk-under { opacity: 1; transition-delay: 220ms; }
+.rk-cap .g-link, .rk-under .g-link { background: none; border: 0; padding: 8px 6px; margin: -8px -6px; cursor: pointer; color: inherit; text-decoration: underline; text-decoration-color: var(--link); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.rk-cap .g-link:disabled { opacity: .35; pointer-events: none; text-decoration-color: transparent; }
+.rk-pos { color: var(--text3); font-variant-numeric: tabular-nums; }
+.rk-fly { position: absolute; transform-style: preserve-3d; outline: none; touch-action: pan-y; will-change: transform; }
+.rk-fly.is-turning { transition: transform 520ms var(--ease-out); }
+.rk-face { position: absolute; inset: 0; border-radius: 8px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: var(--sh-lg); }
+.rk-front { background: var(--front-paper); }
+.rk-front img { position: absolute; inset: 4%; width: 92%; height: 92%; object-fit: cover; display: block; border-radius: 2px; }
+.rk-front figcaption { position: absolute; left: 6%; bottom: 6.5%; max-width: 88%; padding: 4px 9px; border-radius: 999px; background: color-mix(in srgb, var(--front-paper) 88%, transparent); color: #2a2827;
+  font-size: 10px; letter-spacing: .1em; text-transform: uppercase; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rk-backface { transform: rotateY(180deg); background: var(--pc-paper); color: var(--pc-ink); container-type: inline-size; }
+.rk-backface .pb-actions { display: none; }
+
+@media (max-width: 480px) { .rk-page { --g: 10px; --lip: 24px; } .rk-lip { font-size: 8.5px; padding: 0 7px; } .rk-head { padding-top: 28px; } }
+@media (prefers-reduced-motion: reduce) { .rk-card, .rk-fly.is-turning, .rk-dim, .rk-cap, .rk-under { transition-duration: 1ms; transition-delay: 0s; } }
