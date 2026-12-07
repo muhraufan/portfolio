@@ -99,9 +99,9 @@ html[data-tod="night"] .rk-stage::before { opacity: 1; }
 .rk-pocket { all: unset; box-sizing: border-box; position: relative; display: block; width: var(--cw); height: var(--tier); pointer-events: auto; transform-style: preserve-3d; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .rk-pocket.is-empty { pointer-events: none; }
 .rk-face.is-far .rk-pocket { visibility: hidden; }            /* the sides turned away keep only their wires: nothing peeks from behind */
-/* --sway comes from the turn: stacks lag behind it and rock back when the rack stops */
+/* stacks lag behind a turn and rock back when the rack stops: the script sets each one's `rotate` */
 .rk-lean { position: absolute; left: 0; right: 0; top: 14px; height: var(--ch); transform-style: preserve-3d; transform-origin: 50% 100%;
-  transform: translateZ(6px) rotateX(4deg) rotateZ(calc(var(--sway, 0deg) * var(--w, 1))); }
+  transform: translateZ(6px) rotateX(4deg); }
 .rk-card { position: absolute; inset: 0; border-radius: 3px; transform-style: preserve-3d; background: var(--front-paper);
   box-shadow: 0 0 0 .5px var(--paper-edge), 0 1px 2px rgba(42, 36, 24, .12);
   transition: translate 240ms var(--ease-out), scale 160ms var(--ease-out); }
@@ -111,12 +111,13 @@ html[data-tod="night"] .rk-stage::before { opacity: 1; }
 .rk-card.rk-n4 { box-shadow: 0 0 0 .5px var(--paper-edge), 0 1px 2px rgba(42, 36, 24, .12), 0 -2.5px 0 -.5px var(--front-paper), 0 -3px 0 -.5px var(--paper-edge), 0 -5px 0 -1.5px var(--front-paper), 0 -5.5px 0 -1.5px var(--paper-edge), 0 -7.5px 0 -2.5px var(--front-paper), 0 -8px 0 -2.5px var(--paper-edge); }
 .rk-card img, .rk-card .rk-tint { transform: translateZ(.4px); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .rk-card img { position: absolute; inset: 4.5%; width: 91%; height: 91%; object-fit: cover; display: block; border-radius: 1px; }
-/* glossy card: a band of light crosses it as its side passes you */
-.rk-card::before { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; transform: translateZ(.9px); backface-visibility: hidden; -webkit-backface-visibility: hidden;
-  background: linear-gradient(100deg, rgba(255, 255, 255, 0) 40%, rgba(255, 255, 255, var(--gl-o)) 50%, rgba(255, 255, 255, 0) 60%) var(--gl, 120%) 0 / 300% 100% no-repeat; }
-/* a side darkens as it turns away from the light */
-.rk-card::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #1a140c; opacity: var(--shade, 0); pointer-events: none; transform: translateZ(.8px); }
-html[data-theme="dark"] .rk-card::after { background: #000; }
+/* glossy card: a band of light crosses it as its side passes you. The band is a strip moved by transform (the script sets it), so a turn repaints nothing */
+.rk-gl { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; transform: translateZ(.9px); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.rk-gl > i { position: absolute; top: -12%; bottom: -12%; left: 0; width: 60%; transform: translateX(-101%); will-change: transform;
+  background: linear-gradient(100deg, rgba(255, 255, 255, 0) 12%, rgba(255, 255, 255, var(--gl-o)) 50%, rgba(255, 255, 255, 0) 88%); }
+/* a side darkens as it turns away from the light (the script sets the opacity) */
+.rk-shade { position: absolute; inset: 0; border-radius: inherit; background: #1a140c; opacity: 0; pointer-events: none; transform: translateZ(.8px); }
+html[data-theme="dark"] .rk-shade { background: #000; }
 .rk-card.is-out { visibility: hidden; }
 @media (hover: hover) and (pointer: fine) {
   .rk-stage:not(.is-drag) .rk-face.is-front .rk-pocket:hover .rk-card { translate: 0 -9px; }
@@ -130,14 +131,13 @@ html[data-theme="dark"] .rk-card::after { background: #000; }
   backface-visibility: hidden; -webkit-backface-visibility: hidden; opacity: 0; transition: opacity 200ms ease; }
 .rk-face.is-front .rk-tag { opacity: 1; }
 .rk-tag > span { display: flex; align-items: baseline; gap: 6px; max-width: 100%; padding: 2px 8px; border-radius: 4px;
-  transform-origin: 50% -7px; rotate: calc(var(--sway, 0deg) * var(--w, 1) * -1.8);          /* it hangs from the rail, so it swings */
+  transform-origin: 50% -7px;                                    /* it hangs from the rail, so it swings (the script sets `rotate`) */
   background: var(--metal); box-shadow: 0 0 0 .5px var(--edge), 0 1px 2px rgba(42, 36, 24, .14);
   font-size: 11px; line-height: 1.5; font-weight: 500; letter-spacing: .01em; color: var(--pc-ink); }
 .rk-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .86; }
 .rk-n { flex: none; font-variant-numeric: tabular-nums; opacity: .5; }
 /* the pocket that waits for the visitor's own card: a blank postcard */
 .rk-leave .rk-card { background: var(--pc-paper); display: grid; place-items: center; color: var(--pc-ink); }
-.rk-leave .rk-card::before, .rk-leave .rk-card::after { display: none; }
 .rk-blank-stamp { position: absolute; right: 8%; top: 10%; width: 16%; aspect-ratio: 5 / 6; border-radius: 2px; border: 1.5px dashed color-mix(in srgb, var(--pc-ink) 32%, transparent); }
 .rk-leave .rk-card svg { position: relative; width: 34px; height: 34px; padding: 8px; border-radius: 50%; background: color-mix(in srgb, var(--pc-ink) 9%, var(--pc-paper)); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; translate: 0 -10%;
   transition: scale 200ms var(--ease-out), background-color 160ms ease; }
@@ -150,7 +150,8 @@ html[data-theme="dark"] .rk-card::after { background: #000; }
 .rk-tint::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--pat, none); opacity: var(--pat-o, .3); }
 
 /* ---------- reading a postcard ---------- */
-.rk-view { position: fixed; inset: 0; z-index: 50; }
+.rk-view { position: fixed; inset: 0; z-index: 50; pointer-events: none; }      /* a card flying home is not in the way of the rack */
+.rk-view.is-open { pointer-events: auto; }
 .rk-view[hidden] { display: none; }
 .rk-dim { position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 86%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); opacity: 0; transition: opacity 280ms ease; }
 .rk-view.is-in .rk-dim { opacity: 1; }
@@ -167,7 +168,7 @@ html[data-theme="dark"] .rk-card::after { background: #000; }
 .rk-fly { position: absolute; inset: 0; transform-style: preserve-3d; outline: none; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; will-change: transform; }
 .rk-fly.is-drag { cursor: grabbing; }
 .rk-tilt { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 200ms ease-out; }
-.rk-flipper { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateY(180deg); transition: transform 620ms var(--ease-out); }
+.rk-flipper { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateY(180deg); transition: transform 480ms var(--ease-out); }
 .rk-side { position: absolute; inset: 0; border-radius: 8px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: var(--sh-lg); }
 .rk-front { background: var(--front-paper); }
 .rk-front img { position: absolute; inset: 4.5%; width: 91%; height: 91%; object-fit: cover; display: block; border-radius: 2px; }
@@ -187,15 +188,28 @@ html[data-theme="dark"] .rk-card::after { background: #000; }
 .rk-btn:active { scale: .96; }
 #rk-flip { min-width: 132px; }
 .rk-btn[hidden] { display: none; }
-.rk-btn-ink { background: var(--text); color: var(--bg); min-width: 96px; transition: background-color 160ms ease, opacity 160ms ease, scale 120ms var(--ease-out); }
+.rk-btn-ink { display: inline-grid; place-items: center; background: var(--text); color: var(--bg); min-width: 96px; transition: background-color 160ms ease, opacity 160ms ease, scale 120ms var(--ease-out); }
 .rk-btn-ink:hover { background: color-mix(in srgb, var(--text) 86%, var(--bg)); }
 .rk-btn-ink:disabled { opacity: .32; cursor: default; scale: none; }
 .rk-btn-ink:disabled:hover { background: var(--text); }
+/* its two labels share one place, so the button keeps its width when "Post it" gives way to "Posting" */
+.rk-btn-ink > span { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 7px; transition: opacity 160ms ease, translate 200ms var(--ease-out), filter 160ms ease; }
+.rk-post-b { opacity: 0; translate: 0 6px; filter: blur(2px); }
+.rk-btn-ink.is-busy .rk-post-a { opacity: 0; translate: 0 -6px; filter: blur(2px); }
+.rk-btn-ink.is-busy .rk-post-b { opacity: 1; translate: none; filter: none; }
+.rk-btn-ink.is-busy:disabled { opacity: .82; }                      /* at work, not unavailable */
+.rk-spin { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid color-mix(in srgb, currentColor 28%, transparent); border-top-color: currentColor; }
+.rk-btn-ink.is-busy .rk-spin { animation: rk-spin .6s linear infinite; }
+@keyframes rk-spin { to { rotate: 360deg; } }
 .rk-view.is-sent .rk-bar { opacity: 0; pointer-events: none; transition-delay: 0s; }
 
 /* ---------- writing one: the same card back, with fields where the words go ---------- */
 .rk-fly.is-write { cursor: default; }
-.rk-front.is-blank { background: var(--pc-paper); }
+/* the blank side is the pocket's card, --k times larger: its stamp box and its plus are drawn to match, so nothing changes as it lifts */
+.rk-front.is-blank { background: var(--pc-paper); color: var(--pc-ink); }
+.rk-front.is-blank .rk-blank-stamp { border-width: calc(1.5px * var(--k, 3)); border-radius: calc(2px * var(--k, 3)); }
+.rk-front.is-blank svg { position: absolute; left: 50%; top: 50%; width: calc(34px * var(--k, 3)); height: calc(34px * var(--k, 3)); padding: calc(8px * var(--k, 3)); translate: -50% -60%; border-radius: 50%;
+  background: color-mix(in srgb, var(--pc-ink) 9%, var(--pc-paper)); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 .rk-write, .rk-write textarea, .rk-write input { user-select: text; -webkit-user-select: text; }
 .rk-write textarea.pb-text, .rk-write input.pb-name { display: block; width: 100%; margin: 0; border: 0; border-radius: 0; outline: 0; color: inherit; background-color: transparent; -webkit-appearance: none; appearance: none; }
 .rk-write textarea.pb-text { height: 68px; padding: 0; resize: none; overflow: hidden; }
@@ -225,4 +239,9 @@ html[data-theme="dark"] .rk-card::after { background: #000; }
 .rk-bar .rk-turn[hidden] { display: grid; visibility: hidden; }
 @media (max-width: 380px) { .rk-btn { padding: 0 12px; } #rk-flip { min-width: 0; } }
 
-@media (prefers-reduced-motion: reduce) { .rk-card, .rk-tilt, .rk-shadow, .rk-flipper, .rk-dim, .rk-cap, .rk-bar, .rk-ply, .rk-tag { transition-duration: 1ms !important; transition-delay: 0s !important; } }
+/* reduced motion: nothing travels, turns or tilts (the script fades instead); the fades that say what changed stay */
+@media (prefers-reduced-motion: reduce) {
+  .rk-card, .rk-tilt, .rk-shadow, .rk-flipper { transition-duration: 1ms !important; transition-delay: 0s !important; }
+  .rk-stage:not(.is-drag) .rk-face.is-front .rk-pocket:hover .rk-card { translate: none; }
+  .rk-btn-ink > span, .rk-btn-ink.is-busy .rk-post-a { translate: none; }
+}

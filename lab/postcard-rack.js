@@ -12,7 +12,13 @@
   var cap = $('#rk-cap'), bar = $('#rk-bar'), newerBtn = $('#rk-newer'), olderBtn = $('#rk-older'), flipBtn = $('#rk-flip'), flipText = $('#rk-flip-t'), putBtn = $('#rk-put'), postBtn = $('#rk-post');
   var plies = [$('.rk-ply-1'), $('.rk-ply-2')];
   var reduce = matchMedia('(prefers-reduced-motion: reduce)');
-  var OUT = 'cubic-bezier(0.2, 0, 0, 1)';
+  // the curves, named once
+  var OUT = 'cubic-bezier(0.2, 0, 0, 1)';            // the site's --ease-out
+  var QUICK = 'cubic-bezier(0, 0, .2, 1)';           // off at once, then easing
+  var SOFT = 'cubic-bezier(.45, 0, .3, 1)';          // over the top of an arc and gently down
+  var THROW = 'cubic-bezier(.3, .6, .6, 1)';         // a card leaving the hand: it is already moving
+  var OPEN_MS = 560, CLOSE_MS = 420;
+  function noop() {}
   var FACES = 4, COLS = 2, STEP = 90, PEEK = 9;      // at rest the rack shows one side, and a sliver of the next
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -38,19 +44,40 @@
   // ---------- pictures ----------
   function still(key, big) { return '/timeline/img/' + key + '-' + tod() + (big ? '-l' : '-s') + '.webp'; }
   function stampSrc(key) { return '/last-seen/stamps/' + key + '-' + tod() + '.webp'; }
-  function refreshImages() {
-    [].forEach.call(rack.querySelectorAll('img[data-key]'), function (img) { img.dataset.big = ''; img.src = still(img.dataset.key, false); });
-    sharpen();
-    if (V.open) { setFront(V.note()); setBack(V.note()); }
+  // a picture is fetched and decoded off to the side, so putting it in costs no frame
+  function loaded(src) {
+    var im = new Image(); im.src = src;
+    return (im.decode ? im.decode() : new Promise(function (res) { im.onload = im.onerror = res; })).then(noop, noop);
   }
-  // only the side you are looking at gets the large stills
+  // a change of light is a dissolve, as it is for the page's own colours: the old picture fades off the new one
+  function dissolve(img, src) {
+    img.dataset.want = src;
+    return loaded(src).then(function () {
+      if (img.dataset.want !== src || !img.isConnected) return;
+      var face = img.closest('.rk-face');
+      if (face && !face.classList.contains('is-far')) {
+        var old = img.cloneNode(false); old.removeAttribute('data-key'); old.setAttribute('aria-hidden', 'true');
+        img.after(old);
+        old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease' }).finished.then(function () { old.remove(); }, function () { old.remove(); });
+      }
+      img.src = src;
+    });
+  }
+  function refreshImages() {
+    var jobs = [].map.call(rack.querySelectorAll('img[data-key]'), function (img) { img.dataset.big = ''; return dissolve(img, still(img.dataset.key, false)); });
+    Promise.all(jobs).then(sharpen);
+    if (V.open && !V.write) { setFront(V.note()); setBack(V.note()); }
+  }
+  // only the side you are looking at gets the large stills, and only once the rack has stopped: nothing is swapped mid-turn
+  var stillQ = [];
+  function whenStill(fn) { if (raf) stillQ.push(fn); else fn(); }
   function sharpen() {
     if (!faces[cur]) return;
     [].forEach.call(faces[cur].querySelectorAll('img[data-key]'), function (img) {
-      if (img.dataset.big === tod()) return;
-      var want = tod(), big = new Image();
-      big.onload = function () { if (tod() === want) { img.src = big.src; img.dataset.big = want; } };
-      big.src = still(img.dataset.key, true);
+      var want = tod(), src = still(img.dataset.key, true);
+      if (img.dataset.big === want || img.dataset.want === src) return;
+      img.dataset.want = src;
+      loaded(src).then(function () { whenStill(function () { if (img.dataset.want === src && img.isConnected) { img.src = src; img.dataset.big = want; } }); });
     });
   }
 
@@ -126,7 +153,7 @@
   }
 
   // ---------- data → pockets ----------
-  var groups = [], faces = [], ups = [], shades = [], glints = [], total = 0, tiers = 3, cur = 0, apPx = 0;
+  var groups = [], faces = [], parts = [], ups = [], shades = [], glints = [], total = 0, tiers = 3, cur = 0, apPx = 0;
   function measure() { apPx = rack.clientWidth / 2 || 1; }
   function placeAt(when) { return window.TL2 && TL2.stampFor ? TL2.stampFor(when) : null; }
   function noteFrom(e) {
@@ -137,7 +164,7 @@
   function build(rows) {
     var notes = rows.map(noteFrom).filter(function (n) { return n.message || n.raw || n.name; });
     notes.sort(function (a, b) { return b.date - a.date; });
-    total = notes.length; groups = []; faces = []; ups = []; shades = []; glints = [];
+    total = notes.length; groups = []; faces = []; parts = []; ups = []; shades = []; glints = [];
     var by = {};
     notes.forEach(function (n) {
       var key = keyOf(n);
@@ -160,6 +187,10 @@
       pockets.slice(s * per, (s + 1) * per).forEach(function (p) { p.side = s; f.appendChild(pocketEl(p)); });
       for (var t = 0; t < tiers; t++) { var rail = document.createElement('i'); rail.className = 'rk-rail'; rail.style.setProperty('--t', t); rail.setAttribute('aria-hidden', 'true'); f.appendChild(rail); }
       rack.appendChild(f); faces.push(f);
+      // what moves on this side, kept at hand: each piece gets its own transform, so a turn restyles these and nothing else
+      parts.push([].map.call(f.querySelectorAll('.rk-pocket'), function (el) {
+        return { lean: $('.rk-lean', el), tag: $('.rk-tag > span', el), shade: $('.rk-shade', el), glint: $('.rk-gl > i', el), w: parseFloat(el.dataset.w) || 1, r: '', t: '' };
+      }));
     }
     [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (c) {
       var u = document.createElement('i'); u.className = 'rk-up'; u.setAttribute('aria-hidden', 'true'); u.style.setProperty('--sx', c[0]); u.style.setProperty('--sz', c[1]);
@@ -174,7 +205,7 @@
     if (p.leave) {
       el = document.createElement('button'); el.type = 'button'; el.className = 'rk-pocket rk-leave'; el.setAttribute('aria-label', 'Leave a postcard of your own');
       el.innerHTML = '<span class="rk-lean"><span class="rk-card"><i class="rk-blank-stamp"></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>' + WIRE + '</span>' + tag('Leave yours here');
-      el.style.setProperty('--w', '.8');
+      el.dataset.w = '.8';
       WR.pocket = el;
       el.addEventListener('click', function () { if (!dragged) openWrite(); });      // written here, on the rack: no trip to the homepage
       return el;
@@ -186,8 +217,8 @@
     }
     el = document.createElement('button'); el.type = 'button'; el.className = 'rk-pocket';
     el.setAttribute('aria-label', p.label + ', ' + p.notes.length + (p.notes.length === 1 ? ' postcard' : ' postcards'));
-    el.innerHTML = '<span class="rk-lean"><span class="rk-card rk-n' + Math.min(4, p.notes.length) + '">' + faceHTML(p, p.notes[0], false) + '</span>' + WIRE + '</span>' + tag(p.label, p.notes.length);
-    el.style.setProperty('--w', (.7 + Math.random() * .5).toFixed(2));           // no two stacks rock alike
+    el.innerHTML = '<span class="rk-lean"><span class="rk-card rk-n' + Math.min(4, p.notes.length) + '">' + faceHTML(p, p.notes[0], false) + '<i class="rk-shade"></i><i class="rk-gl"><i></i></i></span>' + WIRE + '</span>' + tag(p.label, p.notes.length);
+    el.dataset.w = (.7 + Math.random() * .5).toFixed(2);                         // no two stacks rock alike
     p.el = el;
     el.addEventListener('click', function () { if (!dragged) openView(p, 0); });
     return el;
@@ -195,7 +226,7 @@
 
   // ---------- turning the rack ----------
   var ang = 0, vel = 0, target = 0, raf = 0, last = 0, dragged = false, drag = null, wheeling = 0;
-  var sway = 0, swayV = 0, prevAng = 0, swayShown = '';
+  var sway = 0, swayV = 0, prevAng = 0;
   var RAD = Math.PI / 180;
   function rest(k) { return -k * STEP - PEEK; }
   function snap(a) { return Math.round((a + PEEK) / STEP) * STEP - PEEK; }
@@ -210,12 +241,18 @@
       faces[i].classList.toggle('is-front', f > .9);
       faces[i].classList.toggle('is-far', far);
       if (far) continue;
-      var sh = (f > 0 ? (1 - f) * .22 : .22).toFixed(2), gl = (50 - Math.sin(th) * 260).toFixed(1);
-      if (shades[i] !== sh) { shades[i] = sh; faces[i].style.setProperty('--shade', sh); }
-      if (glints[i] !== gl) { glints[i] = gl; faces[i].style.setProperty('--gl', gl + '%'); }               // the light slides over a side as it passes you
+      // a side darkens as it turns from the light, and a band of light slides over it as it passes you (off the card at either end)
+      var sh = (f > 0 ? (1 - f) * .22 : .22).toFixed(2), gl = clamp(33.3 + Math.sin(th) * 866.7, -101, 168).toFixed(1);
+      var newSh = shades[i] !== sh, newGl = glints[i] !== gl, ps = parts[i], near = f > .5;
+      shades[i] = sh; glints[i] = gl;
+      for (var k = 0; k < ps.length; k++) {
+        var q = ps[k], r = (sway * q.w).toFixed(2);
+        if (newSh && q.shade) q.shade.style.opacity = sh;
+        if (newGl && q.glint) q.glint.style.transform = 'translateX(' + gl + '%)';
+        if (q.r !== r) { q.r = r; q.lean.style.rotate = r + 'deg'; }                        // stacks lag behind a turn and rock back when it stops
+        if (near && q.tag && q.t !== r) { q.t = r; q.tag.style.rotate = (sway * q.w * -1.8).toFixed(2) + 'deg'; }     // the tag hangs from the rail, so it swings the other way
+      }
     }
-    var sw = sway.toFixed(2);
-    if (sw !== swayShown) { swayShown = sw; rack.style.setProperty('--sway', sw + 'deg'); }
   }
   function settle() {
     var i = sideAt(target);
@@ -242,16 +279,25 @@
     var w = (ang - prevAng) / dt; prevAng = ang;
     var lean = clamp(-w * .009, -2.6, 2.6);
     swayV += (-240 * (sway - lean) - 15 * swayV) * dt; sway += swayV * dt;
-    if (!held && ang === target && Math.abs(sway) < .03 && Math.abs(swayV) < .4) { sway = 0; swayV = 0; raf = 0; paint(); return; }
+    if (!held && ang === target && Math.abs(sway) < .03 && Math.abs(swayV) < .4) {
+      sway = 0; swayV = 0; raf = 0; paint();
+      stillQ.splice(0).forEach(function (fn) { fn(); });               // at rest: now the sharper pictures can go in
+      return;
+    }
     paint(); raf = requestAnimationFrame(tick);
   }
   function wake() { if (!raf) { last = performance.now(); prevAng = ang; raf = requestAnimationFrame(tick); } }
   function spinTo(a, v) {
+    var was = cur;
     target = a; if (v != null) vel = v; settle();
-    if (reduce.matches) { ang = target; vel = 0; sway = 0; paint(); return; }
+    if (reduce.matches) {                                              // no turning: the next side fades in, so the change still reads
+      ang = target; vel = 0; sway = 0; paint();
+      if (cur !== was) stage.animate([{ opacity: .25 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+      return;
+    }
     wake();
   }
-  function turn(dir) { spinTo(snap(target) - dir * STEP); }
+  function turn(dir) { landAll(); spinTo(snap(target) - dir * STEP); }
   prevBtn.addEventListener('click', function () { turn(-1); });
   nextBtn.addEventListener('click', function () { turn(1); });
   stage.addEventListener('keydown', function (e) {
@@ -275,7 +321,7 @@
     var dx = e.clientX - drag.x;
     if (!drag.moved) {
       if (Math.abs(dx) < 6) return;
-      drag.moved = true; dragged = true; drag.x = e.clientX; dx = 0; drag.a = ang; vel = 0;
+      drag.moved = true; dragged = true; drag.x = e.clientX; dx = 0; drag.a = ang; vel = 0; landAll();
       try { stage.setPointerCapture(e.pointerId); } catch (err) {}
       stage.classList.add('is-drag');
     }
@@ -299,7 +345,7 @@
   // a trackpad swipe or the wheel turns it too; it finds a side when the scrolling stops
   stage.addEventListener('wheel', function (e) {
     if (V.open || !faces.length) return;
-    e.preventDefault();
+    e.preventDefault(); landAll();
     var d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
     if (e.deltaMode === 1) d *= 32;
     ang -= clamp(d, -160, 160) * 180 / (Math.PI * apPx) * .55; vel = 0;
@@ -330,7 +376,8 @@
     var c = V.g.el.querySelector('.rk-card').getBoundingClientRect();
     return { dx: c.left + c.width / 2 - (r.left + r.width / 2), dy: c.top + c.height / 2 - (r.top + r.height / 2), s: c.width / r.width, lift: c.height * .55 };
   }
-  function pose(p, lifted) { return 'translate(' + p.dx.toFixed(1) + 'px,' + (p.dy - (lifted ? p.lift : 0)).toFixed(1) + 'px) scale(' + p.s.toFixed(4) + ')'; }
+  function pose(p) { return 'translate(' + p.dx.toFixed(1) + 'px,' + p.dy.toFixed(1) + 'px) scale(' + p.s.toFixed(4) + ')'; }
+  function hop(p) { return '0px ' + (-p.lift).toFixed(1) + 'px'; }          // how far it rises to clear the pocket's wire
   var HELD = 'translate(0px,0px) scale(1)';
   function setFront(n) {
     front.innerHTML = V.g.place
@@ -372,7 +419,9 @@
     a.finished.then(function () { var k = live.indexOf(a); if (k >= 0) live.splice(k, 1); a.cancel(); if (done) done(); }, function () {});
   }
 
-  // it lifts out of the pocket, comes to you, and turns over on the way
+  // The flight is one continuous move, to you or back, with a rise laid over it so the card clears the pocket's wire: an arc, with no stop in it.
+  // While it rises you can already send it back (V.rising); only a card being posted is out of your hands (V.busy).
+  function locked() { return V.busy || !!V.rising; }
   function openView(g, i) {
     if (V.open || V.busy) return;
     V.write = false; V.g = g; V.i = i;
@@ -380,58 +429,109 @@
   }
   function rise(fill, done) {
     var g = V.g;
-    V.open = true; V.busy = true; V.opener = document.activeElement;
-    view.hidden = false; html.classList.add('is-locked'); backdrop(true);
+    away.filter(function (x) { return x.g.el === g.el; }).forEach(land);                 // its own card was still on the way home: it is home now
+    V.open = true; V.opener = document.activeElement;
+    view.hidden = false; view.classList.add('is-open'); deck.style.visibility = ''; html.classList.add('is-locked'); backdrop(true);
     var r = targetRect(); place(r); fill(); setTurned(true, true); syncBar();
-    var p = pocketPose(r), ms = reduce.matches ? 1 : 680;
+    var p = pocketPose(r), anims;
     if (g.notes.length === 1) g.el.querySelector('.rk-card').classList.add('is-out');     // a pocket of one is empty while you hold its card
-    requestAnimationFrame(function () { view.classList.add('is-in'); });
-    var a = fly.animate([{ transform: pose(p), easing: 'cubic-bezier(.3,0,.4,1)' }, { transform: pose(p, true), offset: .22, easing: OUT }, { transform: HELD }], { duration: ms, fill: 'both' });
-    var b = flipper.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(0deg)', offset: .22, easing: OUT }, { transform: 'rotateY(180deg)' }], { duration: ms, fill: 'both' });
-    a.finished.then(function () { a.cancel(); b.cancel(); V.busy = false; if (done) done(); }, function () {});
+    requestAnimationFrame(function () { if (V.open) view.classList.add('is-in'); });
+    if (reduce.matches) anims = [fly.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' })];       // no flight: it fades in where you read it
+    else anims = [
+      fly.animate([{ transform: pose(p) }, { transform: HELD }], { duration: OPEN_MS, easing: OUT, fill: 'both' }),
+      fly.animate([{ translate: '0px 0px', easing: QUICK }, { translate: hop(p), offset: .16, easing: SOFT }, { translate: '0px 0px', offset: .62 }, { translate: '0px 0px' }], { duration: OPEN_MS, fill: 'both' }),
+      flipper.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(0deg)', offset: .16, easing: OUT }, { transform: 'rotateY(180deg)' }], { duration: OPEN_MS, fill: 'both' })
+    ];
+    var me = V.rising = { anims: anims, t0: performance.now(), ms: reduce.matches ? 200 : OPEN_MS };
+    anims[0].finished.then(function () {
+      if (V.rising !== me) return;
+      anims.forEach(function (a) { a.cancel(); }); V.rising = null; if (done) done();
+    }, noop);
   }
   // while a card is held, the rack behind it is out of reach
   function backdrop(on) { stage.inert = on; $('.rk-top').inert = on; $('.rk-foot').inert = on; }
+  // a copy of the held card, for the moves it makes after it has left your hand
+  function ghostOf() {
+    var g = fly.cloneNode(true); g.removeAttribute('id'); g.removeAttribute('tabindex'); g.className = 'rk-fly'; g.setAttribute('aria-hidden', 'true'); g.inert = true;
+    [].forEach.call(g.querySelectorAll('[id^="rk-"]'), function (x) { x.removeAttribute('id'); });
+    var inked = fly.querySelectorAll('canvas'), blank = g.querySelectorAll('canvas');      // a copy of a canvas comes empty: the signature is drawn across
+    for (var i = 0; i < inked.length; i++) if (inked[i].width && inked[i].height) blank[i].getContext('2d').drawImage(inked[i], 0, 0);
+    g.style.transform = ''; g.style.pointerEvents = 'none';
+    return g;
+  }
+  // Putting it back never makes you wait: a copy of the card flies home by itself, and the rack is yours again at once.
+  // It starts from wherever the card is, so a card still rising turns round in the air.
+  var away = [];
   function closeView(done) {
     if (typeof done !== 'function') done = null;
     if (!V.open || V.busy || WR.posting) return;
-    if (V.write) setBlankFront();                                    // an unposted card goes back as it came: blank
-    V.busy = true; killMoves(); level(); fly.style.transform = ''; view.classList.remove('is-in');
-    var r = targetRect(), p = pocketPose(r), ms = reduce.matches ? 1 : 520;
-    var a = fly.animate([{ transform: HELD, easing: OUT }, { transform: pose(p, true), offset: .74, easing: 'cubic-bezier(.4,0,.8,.6)' }, { transform: pose(p) }], { duration: ms, fill: 'both' });
-    var b = flipper.animate([{ transform: 'rotateY(' + (V.turned ? 180 : 0) + 'deg)', easing: OUT }, { transform: 'rotateY(0deg)', offset: .74 }, { transform: 'rotateY(0deg)' }], { duration: ms, fill: 'both' });
-    a.finished.then(function () {
-      V.g.el.querySelector('.rk-card').classList.remove('is-out');
-      view.hidden = true; view.classList.remove('is-sent'); a.cancel(); b.cancel(); html.classList.remove('is-locked'); backdrop(false);
-      V.open = false; V.busy = false; V.write = false;
-      if (V.opener && V.opener.focus) V.opener.focus({ preventScroll: true });
-      if (done) done();
-    }, function () {});
+    var g = V.g, wrote = V.write, r = targetRect(), p = pocketPose(r), cs = getComputedStyle(fly), part = 1;
+    var from = cs.transform === 'none' ? HELD : cs.transform, rise0 = cs.translate && cs.translate !== 'none' ? cs.translate : '0px 0px';
+    var turn0 = V.rising || flipper.getAnimations().length ? getComputedStyle(flipper).transform : 'rotateY(' + (V.turned ? 180 : 0) + 'deg)';
+    if (V.rising) { part = clamp((performance.now() - V.rising.t0) / V.rising.ms * 1.2, .5, 1); V.rising.anims.forEach(function (a) { a.cancel(); }); V.rising = null; }
+    killMoves(); level();
+    if (wrote) setBlankFront(p.s);                                   // an unposted card goes back as it came: blank
+    var ghost = ghostOf(), gf = $('.rk-flipper', ghost), box = document.createElement('div'), ms = reduce.matches ? 180 : CLOSE_MS * part, anims;
+    box.className = 'rk-deck rk-away'; box.style.cssText = deck.style.cssText; box.appendChild(ghost); view.insertBefore(box, deck);
+    gf.style.transition = 'none';
+    if (reduce.matches) anims = [ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-out', fill: 'both' })];
+    else {
+      anims = [
+        ghost.animate([{ transform: from }, { transform: pose(p) }], { duration: ms, easing: OUT, fill: 'both' }),
+        ghost.animate([{ translate: rise0, easing: QUICK }, { translate: hop(p), offset: .58, easing: SOFT }, { translate: '0px 0px' }], { duration: ms, fill: 'both' }),
+        gf.animate([{ transform: turn0, easing: OUT }, { transform: 'rotateY(0deg)', offset: .7 }, { transform: 'rotateY(0deg)' }], { duration: ms, fill: 'both' })
+      ];
+      var plus = wrote && $('.rk-front svg', ghost);                 // the plus comes back as the blank side comes round
+      if (plus) anims.push(plus.animate([{ opacity: 0 }, { opacity: 0, offset: .45 }, { opacity: 1, offset: .85 }, { opacity: 1 }], { duration: ms, fill: 'both' }));
+    }
+    var e = { g: g, box: box, anims: anims, done: done, over: false };
+    away.push(e); anims[0].finished.then(function () { land(e); }, noop);
+    view.classList.remove('is-in', 'is-open', 'is-sent'); html.classList.remove('is-locked'); backdrop(false);
+    V.open = false; V.write = false; deck.style.visibility = 'hidden'; fly.style.transform = '';
+    if (V.opener && V.opener.focus) V.opener.focus({ preventScroll: true });
   }
+  function land(e) {
+    if (e.over) return; e.over = true;
+    away.splice(away.indexOf(e), 1); e.anims.forEach(function (a) { a.cancel(); }); e.box.remove();
+    e.g.el.querySelector('.rk-card').classList.remove('is-out');
+    if (!V.open && !away.length) view.hidden = true;
+    if (e.done) e.done();
+  }
+  function landAll() { away.slice().forEach(land); }                  // the rack is about to move: whatever is in the air is home
   // the pocket is a small deck: the card you hold goes off to the left, the next one rises from under it. Going back, it returns from the left.
-  function swap(dir) {
-    if (!V.open || V.busy || V.write) return;
+  // v and dx come from a drag: the card leaves at the speed it was let go with, from where it was let go.
+  var STACKED = 'translate(3px, 6px) rotate(1.3deg)';                  // where the next card lies in the stack (the first .rk-ply)
+  function fade(el, ms) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms || 160, easing: 'ease-out' }); }
+  function swap(dir, v, dx) {
+    if (!V.open || locked() || V.write) return;
     var n = V.g.notes.length, j = V.i + dir;
     if (j < 0 || j >= n) return nudge(dir);
     killMoves();
-    var gone = 'translateX(' + (-(html.clientWidth / 2 + fly.offsetWidth / 2 + 60)) + 'px) rotate(-9deg)', under = 'translateY(10px) scale(.955)';
+    if (reduce.matches) {                                             // nothing is dealt: the next note fades in
+      V.i = j; setTurned(true, true); setFront(V.note()); setBack(V.note()); syncBar(); fly.style.transform = ''; fade(fly);
+      return;
+    }
+    var goneX = -(html.clientWidth / 2 + fly.offsetWidth / 2 + 60), gone = 'translateX(' + goneX + 'px) rotate(-9deg)';
     var from = fly.style.transform || 'translateX(0px) rotate(0deg)';
-    var ghost = fly.cloneNode(true); ghost.removeAttribute('id'); ghost.removeAttribute('tabindex'); ghost.className = 'rk-fly'; ghost.setAttribute('aria-hidden', 'true');
-    [].forEach.call(ghost.querySelectorAll('[id^="rk-"]'), function (x) { x.removeAttribute('id'); });
-    ghost.style.transform = ''; ghost.style.pointerEvents = 'none';
+    var ghost = ghostOf();
     V.i = j; setTurned(true, true); setFront(V.note()); setBack(V.note()); syncBar(); fly.style.transform = '';
     if (dir > 0) {
+      var far = Math.abs(goneX - (dx || 0)), out = clamp(far / Math.max(Math.abs(v || 0), 2.4) * 1.3, 180, 320);      // never slower than the hand that threw it
       deck.appendChild(ghost);
-      run(ghost, [{ transform: from }, { transform: gone }], 340, 'cubic-bezier(.4,0,.9,.6)', function () { ghost.remove(); });
-      run(fly, [{ transform: under }, { transform: 'translateY(0px) scale(1)' }], 400, OUT);
+      run(ghost, [{ transform: from }, { transform: gone }], out, THROW, function () { ghost.remove(); });
+      run(fly, [{ transform: STACKED }, { transform: 'translate(0px, 0px) rotate(0deg)' }], 300, OUT);
     } else {
       deck.insertBefore(ghost, fly);
-      run(ghost, [{ transform: from, opacity: 1 }, { transform: under, opacity: 1, offset: .8 }, { transform: under, opacity: 0 }], 360, OUT, function () { ghost.remove(); });
-      run(fly, [{ transform: gone }, { transform: 'translateX(0px) rotate(0deg)' }], 460, OUT);
+      run(ghost, [{ transform: from, opacity: 1 }, { transform: STACKED, opacity: 1, offset: .8 }, { transform: STACKED, opacity: 0 }], 300, OUT, function () { ghost.remove(); });
+      run(fly, [{ transform: gone }, { transform: 'translateX(0px) rotate(0deg)' }], 360, OUT);
     }
   }
   function nudge(dir) { killMoves(); fly.style.transform = ''; run(fly, [{ transform: 'translateX(0px)' }, { transform: 'translateX(' + (dir > 0 ? -14 : 14) + 'px)' }, { transform: 'translateX(0px)' }], 280, OUT); }
-  function flip() { if (V.open && !V.busy && !V.write) { setTurned(!V.turned); syncBar(); } }
+  function flip() {
+    if (!V.open || locked() || V.write) return;
+    if (reduce.matches) { setTurned(!V.turned, true); fade(fly); } else setTurned(!V.turned);
+    syncBar();
+  }
   newerBtn.addEventListener('click', function () { swap(-1); });
   olderBtn.addEventListener('click', function () { swap(1); });
   flipBtn.addEventListener('click', flip);
@@ -441,7 +541,7 @@
   // the held card: a tap turns it over, a sideways drag deals the next one
   var hold = null, held = false;
   fly.addEventListener('pointerdown', function (e) {
-    if (e.button || !V.open || V.busy || V.write) return;
+    if (e.button || !V.open || locked() || V.write) return;
     held = false; hold = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, dx: 0, lx: e.clientX, lt: e.timeStamp, v: 0 };
   });
   fly.addEventListener('pointermove', function (e) {
@@ -450,12 +550,12 @@
     if (!hold.moved) {
       if (Math.abs(dx) < 8) return;
       if (Math.abs(dy) > Math.abs(dx)) { hold = null; return; }
-      hold.moved = true; held = true; hold.x = e.clientX; dx = 0; killMoves(); level();
+      hold.moved = true; held = true; hold.x = e.clientX; hold.t0 = e.timeStamp; dx = 0; killMoves(); level();
       try { fly.setPointerCapture(e.pointerId); } catch (err) {}
       fly.classList.add('is-drag');
     }
     var n = V.g.notes.length, can = dx < 0 ? V.i < n - 1 : V.i > 0;
-    hold.dx = can ? dx : dx * .22;                                    // nothing that way: it gives a little, and no more
+    hold.dx = can ? dx : band(dx, fly.offsetWidth * .3);              // nothing that way: it gives, less and less the further you pull
     fly.style.transform = 'translateX(' + hold.dx.toFixed(1) + 'px) rotate(' + (hold.dx / fly.offsetWidth * 7).toFixed(2) + 'deg)';
     var dtm = e.timeStamp - hold.lt;
     if (dtm > 0) { hold.v = .7 * ((e.clientX - hold.lx) / dtm) + .3 * hold.v; hold.lx = e.clientX; hold.lt = e.timeStamp; }
@@ -465,18 +565,20 @@
     var h = hold; hold = null; fly.classList.remove('is-drag');
     if (!h.moved) return;
     var n = V.g.notes.length, W = fly.offsetWidth, v = e.timeStamp - h.lt > 80 ? 0 : h.v;
-    if (h.dx < 0 && V.i < n - 1 && (h.dx < -W * .16 || v < -.4)) return swap(1);
-    if (h.dx > 0 && V.i > 0 && (h.dx > W * .16 || v > .4)) return swap(-1);
+    var flick = Math.abs(h.dx) > 24 && Math.abs(h.dx) / Math.max(1, e.timeStamp - h.t0) > .11;      // a short quick pull deals too; pull and wait, and it does not
+    if (h.dx < 0 && V.i < n - 1 && (h.dx < -W * .16 || flick)) return swap(1, v, h.dx);
+    if (h.dx > 0 && V.i > 0 && (h.dx > W * .16 || flick)) return swap(-1, v, h.dx);
     var from = fly.style.transform; fly.style.transform = '';
     run(fly, [{ transform: from }, { transform: 'translateX(0px) rotate(0deg)' }], 320, OUT);
   }
+  function band(x, d) { return (x < 0 ? -1 : 1) * d * (1 - 1 / (Math.abs(x) * .55 / d + 1)); }      // a rubber band: it never reaches d
   fly.addEventListener('pointerup', letGo);
   fly.addEventListener('pointercancel', letGo);
   fly.addEventListener('click', function (e) { if (held) { held = false; return; } if (!e.target.closest('a, button')) flip(); });
 
   // held under a mouse, the card leans a little toward it, as paper does in a hand
   deck.addEventListener('pointermove', function (e) {
-    if (!fine.matches || reduce.matches || V.busy || V.write || (hold && hold.moved)) return;
+    if (!fine.matches || reduce.matches || locked() || V.write || (hold && hold.moved)) return;
     var r = deck.getBoundingClientRect(), px = clamp((e.clientX - r.left) / r.width, 0, 1) - .5, py = clamp((e.clientY - r.top) / r.height, 0, 1) - .5;
     tilt.style.transform = 'rotateX(' + (-py * 5).toFixed(2) + 'deg) rotateY(' + (px * 6).toFixed(2) + 'deg)';
   });
@@ -508,7 +610,10 @@
   var WR = { el: null, pocket: null, strokes: [], cur: null, has: false, posting: false, ctx: null };
   function inkColor() { return getComputedStyle(view).getPropertyValue('--pc-ink').trim() || '#2a2827'; }
   function paperColor() { var c = getComputedStyle(view).getPropertyValue('--pc-paper').trim(); return /^#[0-9a-f]{6}$/i.test(c) ? c : '#f3ebdd'; }
-  function setBlankFront() { front.innerHTML = '<i class="rk-blank-stamp"></i>'; front.classList.add('is-blank'); }
+  // the blank side, as it looks in its pocket (s is how small the card is there, so the plus and the stamp box match it)
+  var PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  function setBlankFront(s) { front.innerHTML = '<i class="rk-blank-stamp"></i>' + PLUS; front.classList.add('is-blank'); front.style.setProperty('--k', (1 / s).toFixed(3)); }
+  function say(h) { cap.innerHTML = h; cap.animate(reduce.matches ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: OUT }); }
   function writeForm() {
     if (WR.el) return WR.el;
     var f = document.createElement('form'); f.className = 'pb rk-write'; f.noValidate = true; f.setAttribute('aria-label', 'Leave a note for Raufan');
@@ -552,7 +657,11 @@
     var x = c.getContext('2d'); x.scale(2, 2); strokeAll(x, 1.8);
     return c.toDataURL('image/png');
   }
-  function ready() { postBtn.disabled = WR.posting || !(WR.msg.value.trim() || WR.name.value.trim() || WR.has); }
+  function ready() {
+    postBtn.disabled = WR.posting || !(WR.msg.value.trim() || WR.name.value.trim() || WR.has);
+    postBtn.classList.toggle('is-busy', WR.posting);                  // the button itself shows the card is on its way
+    postBtn.setAttribute('aria-label', WR.posting ? 'Posting' : 'Post it'); postBtn.setAttribute('aria-busy', String(WR.posting));
+  }
 
   // the blank card lifts out of its pocket and turns over to the side you write on
   function openWrite() {
@@ -565,25 +674,26 @@
       $('.pb-credit', f).textContent = where ? 'Last seen · ' + (where.credit && where.credit.en || '') : 'Guestbook · muhraufan.com';
       var mark = $('.pb-mark', f); mark.classList.toggle('has-stamp', !!where);                      // the stamp is on already; the postmark comes when it is posted
       mark.innerHTML = where ? '<span class="g-stamp"><img src="' + stampSrc(where.key) + '" alt=""></span>' : '';
-      setBlankFront(); back.textContent = ''; back.appendChild(f);
+      setBlankFront(WR.pocket.querySelector('.rk-card').getBoundingClientRect().width / deck.offsetWidth);
+      back.textContent = ''; back.appendChild(f); sizeSig();
       view.setAttribute('aria-label', 'Leave a note for Raufan'); ready();
+      if (!reduce.matches) $('svg', front).animate([{ opacity: 1 }, { opacity: 1, offset: .08 }, { opacity: 0, offset: .3 }, { opacity: 0 }], { duration: OPEN_MS, fill: 'forwards' });   // the plus stays in the pocket
     }, function () {
       front.classList.remove('is-blank');
       if (where) front.innerHTML = '<img src="' + still(where.key, true) + '" alt="" draggable="false"><figcaption>' + esc(where.credit && where.credit.en || '') + '</figcaption>';
-      sizeSig();
       if (fine.matches) WR.msg.focus({ preventScroll: true }); else fly.focus({ preventScroll: true });
     });
   }
   function post() {
-    if (!V.open || !V.write || V.busy || WR.posting || postBtn.disabled) return;
-    WR.posting = true; ready(); cap.innerHTML = 'Posting…';
+    if (!V.open || !V.write || locked() || WR.posting || postBtn.disabled) return;
+    WR.posting = true; ready();
     var entry = { name: WR.name.value, message: WR.msg.value, drawData: signaturePNG(), cardColor: paperColor(), pattern: null };
     var send = DRY
       ? new Promise(function (res) { setTimeout(function () { res({ id: 'dry-' + Date.now(), name: entry.name, message: entry.message, drawData: entry.drawData, cardColor: entry.cardColor, pattern: null, createdAt: new Date().toISOString() }); }, 500); })
       : import('/components/Guestbook/guestbookService.js?v=3').then(function (m) { return m.addEntry(entry); });
     send.then(function (saved) { if (saved) posted(saved); else unsent(); }, unsent);
   }
-  function unsent() { WR.posting = false; ready(); cap.innerHTML = '<b>That didn’t send.</b> Your card is still here, try again.'; }
+  function unsent() { WR.posting = false; ready(); say('<b>That didn’t send.</b> Your card is still here, try again.'); }
   // posted: it gets its postmark, then goes into the pocket of the place it was written at
   function posted(saved) {
     var n = noteFrom(saved), key = keyOf(n), find = function () { return groups.filter(function (x) { return x.key === key; })[0]; }, g = find();
@@ -602,7 +712,7 @@
     WR.el.classList.add('is-posted'); WR.msg.readOnly = WR.name.readOnly = true; if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     $('.pb-mark', WR.el).insertAdjacentHTML('beforeend', postmark(n));
     view.setAttribute('aria-label', 'Your postcard, posted');
-    cap.innerHTML = '<b>Posted. Thank you!</b>' + (html.clientWidth < 600 ? '' : ' It goes in with ' + esc(g.label) + '.');      // a phone has no room for the second sentence
+    say('<b>Posted. Thank you!</b>' + (html.clientWidth < 600 ? '' : ' It goes in with ' + esc(g.label) + '.'));      // a phone has no room for the second sentence
     var pm = $('.g-pm', back);
     if (pm && !reduce.matches) {                                      // the postmark comes down as it does on the homepage card
       pm.animate([{ opacity: 0 }, { opacity: .62 }], { duration: 90, easing: 'ease-out' });
@@ -610,18 +720,26 @@
     }
     setTimeout(function () {
       V.busy = false;
-      closeView(function () {
-        landed(g);                                                    // and the next card starts clean
-        WR.msg.value = ''; WR.name.value = ''; WR.msg.readOnly = WR.name.readOnly = false; WR.strokes = []; WR.has = false; WR.el.classList.remove('has-sig', 'is-posted'); redraw();
-      });
+      closeView(function () { landed(g); });
+      // the card in the air is its own copy, so the next one can start clean straight away
+      WR.msg.value = ''; WR.name.value = ''; WR.msg.readOnly = WR.name.readOnly = false; WR.strokes = []; WR.has = false; WR.el.classList.remove('has-sig', 'is-posted'); redraw();
     }, reduce.matches ? 700 : 1400);
   }
   // the pocket takes it: one more in the stack, one more on the tag
   function landed(g) {
     var n = g.notes.length, card = g.el.querySelector('.rk-card'), num = g.el.querySelector('.rk-n');
-    card.className = 'rk-card rk-n' + Math.min(4, n); if (num) num.textContent = n;
+    card.className = 'rk-card rk-n' + Math.min(4, n);
     g.el.setAttribute('aria-label', g.label + ', ' + n + (n === 1 ? ' postcard' : ' postcards'));
+    if (num && num.textContent !== String(n)) countUp(num, n);
     if (!reduce.matches) card.animate([{ translate: '0 -7px' }, { translate: '0 0' }], { duration: 320, easing: OUT });
+  }
+  // the count goes up as a counter does: the old figure leaves upward, the new one comes up into its place
+  function countUp(el, n) {
+    if (reduce.matches) { el.textContent = n; el.animate([{ opacity: 0 }, { opacity: .5 }], { duration: 200, easing: 'ease-out' }); return; }
+    el.animate([{ transform: 'translateY(0)', opacity: .5 }, { transform: 'translateY(-5px)', opacity: 0 }], { duration: 120, easing: QUICK, fill: 'forwards' }).finished.then(function (a) {
+      el.textContent = n; a.cancel();
+      el.animate([{ transform: 'translateY(5px)', opacity: 0, filter: 'blur(2px)' }, { transform: 'translateY(0)', opacity: .5, filter: 'blur(0px)' }], { duration: 240, easing: OUT });
+    }, noop);
   }
   postBtn.addEventListener('click', post);
 
