@@ -1,12 +1,14 @@
-/* Postcard rack prototype.
-   Every pocket is one place Raufan was last seen (or one month, for notes from before that existed).
+/* Guestbook: the postcard rack.
+   Data: live guestbook_entries via guestbookService. A note's place is where Raufan was last seen when it was written (TL2.stampFor).
+   Every pocket is one such place (or one month, for notes from before that existed).
    The rack is a square wire spinner that fills the screen: four sides, two columns of pockets on each.
-   It turns by drag, arrows or keys; a postcard lifts out, flips to its note, and goes back. */
+   It turns by drag, arrows or keys; a postcard lifts out, flips to its note, and goes back. A blank one is written and posted here.
+   "#note-<id>" opens that postcard (the homepage deck links here that way); "?dry" posts nothing. */
 (function () {
   'use strict';
   var html = document.documentElement;
   var $ = function (s, r) { return (r || document).querySelector(s); };
-  var stage = $('#rk-stage'), shBody = $('.rk-sh-body'), where = $('#rk-where'), rack = $('#rk-rack'), sub = $('#rk-sub');
+  var stage = $('#rk-stage'), shBody = $('.rk-sh-body'), where = $('#rk-where'), rack = $('#rk-rack'), countEl = $('#g-count');
   var prevBtn = $('#rk-prev'), nextBtn = $('#rk-next');
   var view = $('#rk-view'), deck = $('#rk-deck'), fly = $('#rk-fly'), tilt = $('#rk-tilt'), flipper = $('#rk-flipper'), front = $('#rk-front'), back = $('#rk-back');
   var cap = $('#rk-cap'), bar = $('#rk-bar'), newerBtn = $('#rk-newer'), olderBtn = $('#rk-older'), flipBtn = $('#rk-flip'), flipText = $('#rk-flip-t'), putBtn = $('#rk-put'), postBtn = $('#rk-post');
@@ -23,23 +25,47 @@
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
+  // ---------- strings (the card back's words are the homepage card's) ----------
+  var T = {
+    en: { from: 'From', to: 'To', toName: 'Raufan', anon: 'Anonymous', label: 'Guest card', title: 'Thank you for visiting! -Raufan', message: 'Message', signature: 'Signature',
+      noMsg: 'No message', noSig: 'No signature', credit: 'Guestbook · muhraufan.com', seen: 'Last seen · ', of: ' of ',
+      count: function (n) { return n + ' ' + (n === 1 ? 'note' : 'notes') + ' from visitors'; },
+      pocket: function (l, n) { return l + ', ' + n + (n === 1 ? ' postcard' : ' postcards'); },
+      month: function (d) { return MONTHS_LONG[d.getMonth()] + ' ' + d.getFullYear(); }, day: function (d) { return MONTHS[d.getMonth()] + ' ' + d.getDate(); },
+      side: function (k, n) { return ', side ' + k + ' of ' + n; },
+      stage: 'Postcard rack. Drag or use the arrow keys to turn it.', newerSide: 'Turn the rack to newer postcards', olderSide: 'Turn the rack to older postcards',
+      newer: 'Newer postcard in this pocket', older: 'Older postcard in this pocket', seeFront: 'See the front', readNote: 'Read the note',
+      leave: 'Leave yours here', leaveAria: 'Leave a postcard of your own', yours: 'Your postcard', yoursHint: 'write it, then post it',
+      viewAria: function (n, d) { return 'Postcard from ' + n + ', ' + d; }, writeAria: 'Leave a note for Raufan',
+      msgPh: 'Leave a short note', namePh: 'Your name', signHere: 'Sign here', clear: 'Clear', post: 'Post it', posting: 'Posting',
+      unsent: 'That didn’t send.', unsentMore: ' Your card is still here, try again.',
+      posted: 'Posted. Thank you!', postedMore: function (l) { return ' It goes in with ' + l + '.'; }, postedAria: 'Your postcard, posted',
+      empty: 'Empty pockets', loading: 'Gathering the postcards…', error: "Couldn't gather the notes.", retry: 'Try again' },
+    ja: { from: 'From', to: '', toName: 'ラウファン 様', anon: '名無し', label: 'Guest card', title: '来てくれてありがとう！ -Raufan', message: 'メッセージ', signature: 'サイン',
+      noMsg: 'メッセージなし', noSig: 'サインなし', credit: 'Guestbook · muhraufan.com', seen: 'Last seen · ', of: ' / ',
+      count: function (n) { return n + '人の来訪者から届いたカード'; },
+      pocket: function (l, n) { return l + '、カード' + n + '枚'; },
+      month: function (d) { return d.getFullYear() + '年' + (d.getMonth() + 1) + '月'; }, day: function (d) { return (d.getMonth() + 1) + '月' + d.getDate() + '日'; },
+      side: function (k, n) { return '、' + n + '面のうち' + k + '面目'; },
+      stage: 'カードのラック。ドラッグか矢印キーで回せます。', newerSide: 'ラックを回して新しいカードへ', olderSide: 'ラックを回して前のカードへ',
+      newer: 'このポケットの新しいカード', older: 'このポケットの前のカード', seeFront: '表を見る', readNote: 'カードを読む',
+      leave: 'あなたの一枚はここに', leaveAria: '自分のカードを残す', yours: 'あなたのカード', yoursHint: '書いたら投函してください',
+      viewAria: function (n, d) { return n + 'さんからのカード、' + d; }, writeAria: 'ラウファンにカードを残す',
+      msgPh: 'ひとことどうぞ', namePh: 'お名前', signHere: 'ここにサイン', clear: '消す', post: '投函する', posting: '投函中',
+      unsent: '送れませんでした。', unsentMore: ' カードはそのままです。もう一度どうぞ。',
+      posted: '投函しました。ありがとう！', postedMore: function (l) { return ' ' + l + 'のポケットに入ります。'; }, postedAria: 'あなたのカード、投函済み',
+      empty: '空のポケット', loading: 'カードを集めています…', error: 'カードを集められませんでした。', retry: 'もう一度' }
+  };
+  function lang() { return html.getAttribute('data-lang') === 'ja' ? 'ja' : 'en'; }
+  function t() { return T[lang()]; }
+
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function tod() { return html.getAttribute('data-tod') || 'midday'; }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function pmDate(d) { return String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getFullYear()).slice(2); }
-  function longDate(d) { return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }); }
-  function shortDate(d) { return MONTHS[d.getMonth()] + ' ' + d.getDate(); }
-
-  // ---------- lights ----------
-  var lightBtns = [].slice.call(document.querySelectorAll('[data-light]'));
-  function syncLights() { lightBtns.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.light === tod())); }); }
-  lightBtns.forEach(function (b) {
-    b.addEventListener('click', function () {
-      html.setAttribute('data-tod', b.dataset.light); html.setAttribute('data-theme', b.dataset.light === 'night' ? 'dark' : 'light');
-      syncLights(); refreshImages();
-    });
-  });
-  syncLights();
+  function longDate(d) { return d.toLocaleDateString(lang() === 'ja' ? 'ja-JP' : 'en-US', { year: 'numeric', month: lang() === 'ja' ? 'long' : 'short', day: 'numeric' }); }
+  function shortDate(d) { return t().day(d); }
+  function creditOf(place) { var c = place && place.credit; return c ? (c[lang()] || c.en || '') : ''; }
 
   // ---------- pictures ----------
   function still(key, big) { return '/timeline/img/' + key + '-' + tod() + (big ? '-l' : '-s') + '.webp'; }
@@ -67,7 +93,17 @@
     var jobs = [].map.call(rack.querySelectorAll('img[data-key]'), function (img) { img.dataset.big = ''; return dissolve(img, still(img.dataset.key, false)); });
     Promise.all(jobs).then(sharpen);
     if (V.open && !V.write) { setFront(V.note()); setBack(V.note()); }
+    else if (V.open && V.g.place) {                                    // mid-writing: the words stay, the stamp and the picture follow the light
+      var st = $('.g-stamp img', back), pic = $('img', front);
+      if (st) st.src = stampSrc(V.g.place.key); if (pic) pic.src = still(V.g.place.key, true);
+    }
   }
+  // The menu, an Auto period boundary and an OS dark-mode change all write data-tod / data-theme: those attributes are the whole signal.
+  var lightSerial = 0;
+  new MutationObserver(function () {
+    var n = ++lightSerial;
+    queueMicrotask(function () { if (n === lightSerial && faces.length) refreshImages(); });
+  }).observe(html, { attributes: true, attributeFilter: ['data-tod', 'data-theme'] });
   // only the side you are looking at gets the large stills, and only once the rack has stopped: nothing is swapped mid-turn
   var stillQ = [];
   function whenStill(fn) { if (raf) stillQ.push(fn); else fn(); }
@@ -116,17 +152,18 @@
       '<text x="95" y="43" text-anchor="middle" font-size="9" letter-spacing=".5" fill="currentColor">' + pmDate(n.date) + '</text></svg>';
   }
   function ink(n) { return n.sig ? '<i class="g-ink" style="--sig:url(&quot;' + n.sig.url + '&quot;);--ar:' + n.sig.ar.toFixed(3) + ';--fw:' + n.sig.fw.toFixed(3) + '"></i>' : ''; }
-  function credit(n) { return n.place ? 'Last seen · ' + (n.place.credit && n.place.credit.en || '') : 'Guestbook · muhraufan.com'; }
+  function credit(place) { return place ? t().seen + creditOf(place) : t().credit; }
+  function toHTML() { var s = t(); return '<span>' + (s.to ? '<span class="g-lab">' + s.to + '</span>' : '') + '<span class="pb-toname">' + s.toName + '</span></span>'; }
   function bigBody(n) {
-    var st = n.place ? '<span class="g-stamp"><img src="' + stampSrc(n.place.key) + '" alt=""></span>' : '';
+    var s = t(), st = n.place ? '<span class="g-stamp"><img src="' + stampSrc(n.place.key) + '" alt=""></span>' : '';
     return '<div class="pb"><div class="pb-left">' +
-      '<div class="pb-head"><span class="g-lab">Guest card · ' + esc(longDate(n.date)) + '</span><span class="pb-title">Thank you for visiting! -Raufan</span></div>' +
-      '<div class="pb-msg"><span class="g-lab">Message</span><p class="pb-text">' + (n.message ? esc(n.message) : '<span class="g-sr">No message</span>') + '</p></div>' +
-      '<div class="pb-sig"><span class="g-lab">Signature</span><span class="pb-sigbox" role="img" aria-label="' + (n.sig ? 'Signature' : 'No signature') + '">' + ink(n) + '</span></div>' +
-      '<div class="pb-from"><span class="g-lab">From</span><span class="pb-name' + (n.name ? '' : ' is-anon') + '">' + esc(n.name || 'Anonymous') + '</span></div>' +
-      '</div><div class="pb-rule" aria-hidden="true"><span class="pb-credit">' + esc(credit(n)) + '</span></div><div class="pb-right">' +
+      '<div class="pb-head"><span class="g-lab">' + s.label + ' · ' + esc(longDate(n.date)) + '</span><span class="pb-title">' + s.title + '</span></div>' +
+      '<div class="pb-msg"><span class="g-lab">' + s.message + '</span><p class="pb-text">' + (n.message ? esc(n.message) : '<span class="g-sr">' + s.noMsg + '</span>') + '</p></div>' +
+      '<div class="pb-sig"><span class="g-lab">' + s.signature + '</span><span class="pb-sigbox" role="img" aria-label="' + (n.sig ? s.signature : s.noSig) + '">' + ink(n) + '</span></div>' +
+      '<div class="pb-from"><span class="g-lab">' + s.from + '</span><span class="pb-name' + (n.name ? '' : ' is-anon') + '">' + esc(n.name || s.anon) + '</span></div>' +
+      '</div><div class="pb-rule" aria-hidden="true"><span class="pb-credit">' + esc(credit(n.place)) + '</span></div><div class="pb-right">' +
       '<div class="pb-mark' + (n.place ? ' has-stamp' : '') + '" aria-hidden="true">' + st + postmark(n) + '</div>' +
-      '<div class="pb-addr" aria-hidden="true"><span><span class="g-lab">To</span><span class="pb-toname">Raufan</span></span></div>' +
+      '<div class="pb-addr" aria-hidden="true">' + toHTML() + '</div>' +
       '</div></div>';
   }
   // signatures: crop to the strokes, keep only the alpha, let CSS ink it (as the Guestbook does)
@@ -161,6 +198,8 @@
       place: placeAt(e.createdAt), sig: undefined };
   }
   function keyOf(n) { return n.place ? 'p:' + n.place.key : 'm:' + n.date.getFullYear() + '-' + n.date.getMonth(); }
+  // a pocket is named for its place, or for its month when the note is older than "Last seen"
+  function labelOf(g) { return g.place ? creditOf(g.place).split(' · ')[0] : t().month(g.when); }
   function build(rows) {
     var notes = rows.map(noteFrom).filter(function (n) { return n.message || n.raw || n.name; });
     notes.sort(function (a, b) { return b.date - a.date; });
@@ -169,8 +208,8 @@
     notes.forEach(function (n) {
       var key = keyOf(n);
       if (!by[key]) {
-        by[key] = { key: key, place: n.place, notes: [],
-          label: n.place ? String(n.place.credit && n.place.credit.en || '').split(' · ')[0] : MONTHS_LONG[n.date.getMonth()] + ' ' + n.date.getFullYear() };
+        by[key] = { key: key, place: n.place, when: n.date, notes: [] };
+        by[key].label = labelOf(by[key]);
         groups.push(by[key]);
       }
       by[key].notes.push(n);
@@ -185,7 +224,7 @@
     for (var s = 0; s < FACES; s++) {
       var f = document.createElement('div'); f.className = 'rk-face'; f.style.setProperty('--ry', (s * STEP) + 'deg');
       pockets.slice(s * per, (s + 1) * per).forEach(function (p) { p.side = s; f.appendChild(pocketEl(p)); });
-      for (var t = 0; t < tiers; t++) { var rail = document.createElement('i'); rail.className = 'rk-rail'; rail.style.setProperty('--t', t); rail.setAttribute('aria-hidden', 'true'); f.appendChild(rail); }
+      for (var ti = 0; ti < tiers; ti++) { var rail = document.createElement('i'); rail.className = 'rk-rail'; rail.style.setProperty('--t', ti); rail.setAttribute('aria-hidden', 'true'); f.appendChild(rail); }
       rack.appendChild(f); faces.push(f);
       // what moves on this side, kept at hand: each piece gets its own transform, so a turn restyles these and nothing else
       parts.push([].map.call(f.querySelectorAll('.rk-pocket'), function (el) {
@@ -203,8 +242,8 @@
   function pocketEl(p) {
     var el;
     if (p.leave) {
-      el = document.createElement('button'); el.type = 'button'; el.className = 'rk-pocket rk-leave'; el.setAttribute('aria-label', 'Leave a postcard of your own');
-      el.innerHTML = '<span class="rk-lean"><span class="rk-card"><i class="rk-blank-stamp"></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>' + WIRE + '</span>' + tag('Leave yours here');
+      el = document.createElement('button'); el.type = 'button'; el.className = 'rk-pocket rk-leave'; el.setAttribute('aria-label', t().leaveAria);
+      el.innerHTML = '<span class="rk-lean"><span class="rk-card"><i class="rk-blank-stamp"></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>' + WIRE + '</span>' + tag(t().leave);
       el.dataset.w = '.8';
       WR.pocket = el;
       el.addEventListener('click', function () { if (!dragged) openWrite(); });      // written here, on the rack: no trip to the homepage
@@ -216,7 +255,7 @@
       return el;
     }
     el = document.createElement('button'); el.type = 'button'; el.className = 'rk-pocket';
-    el.setAttribute('aria-label', p.label + ', ' + p.notes.length + (p.notes.length === 1 ? ' postcard' : ' postcards'));
+    el.setAttribute('aria-label', t().pocket(p.label, p.notes.length));
     el.innerHTML = '<span class="rk-lean"><span class="rk-card rk-n' + Math.min(4, p.notes.length) + '">' + faceHTML(p, p.notes[0], false) + '<i class="rk-shade"></i><i class="rk-gl"><i></i></i></span>' + WIRE + '</span>' + tag(p.label, p.notes.length);
     el.dataset.w = (.7 + Math.random() * .5).toFixed(2);                         // no two stacks rock alike
     p.el = el;
@@ -264,8 +303,8 @@
       var newest = gs[0].notes[0].date, lastNotes = gs[gs.length - 1].notes, oldest = lastNotes[lastNotes.length - 1].date;
       range = shortDate(oldest) === shortDate(newest) ? shortDate(newest) : shortDate(oldest) + ' – ' + shortDate(newest);
     }
-    where.textContent = range || 'Empty pockets';
-    sub.textContent = total + ' postcards · side ' + (cur + 1) + ' of ' + FACES;
+    where.innerHTML = esc(range || t().empty) + '<span class="g-sr">' + esc(t().side(cur + 1, FACES)) + '</span>';
+    countEl.textContent = t().count(total);
     sharpen();
   }
   // one loop moves everything: the rack on its spring, and the cards, which lag behind a turn and rock back when it stops
@@ -380,13 +419,12 @@
   function hop(p) { return '0px ' + (-p.lift).toFixed(1) + 'px'; }          // how far it rises to clear the pocket's wire
   var HELD = 'translate(0px,0px) scale(1)';
   function setFront(n) {
-    front.innerHTML = V.g.place
-      ? '<img src="' + still(V.g.place.key, true) + '" alt="" draggable="false"><figcaption>' + esc(V.g.place.credit && V.g.place.credit.en || '') + '</figcaption>'
-      : tint(n);
+    front.innerHTML = V.g.place ? frontHTML(V.g.place) : tint(n);
   }
+  function frontHTML(place) { return '<img src="' + still(place.key, true) + '" alt="" draggable="false"><figcaption>' + esc(creditOf(place)) + '</figcaption>'; }
   function setBack(n) {
     back.innerHTML = bigBody(n);
-    view.setAttribute('aria-label', 'Postcard from ' + (n.name || 'Anonymous') + ', ' + longDate(n.date));
+    view.setAttribute('aria-label', t().viewAria(n.name || t().anon, longDate(n.date)));
     if (n.sig === undefined && n.raw) {
       n.sig = null;
       processSig(n.raw).then(function (s) { n.sig = s; if (V.open && V.note() === n) { var box = $('.pb-sigbox', back); if (box) box.innerHTML = ink(n); } });
@@ -395,14 +433,14 @@
   function syncBar() {
     flipBtn.hidden = V.write; postBtn.hidden = !V.write; fly.classList.toggle('is-write', V.write);
     if (V.write) {
-      cap.innerHTML = '<b>Your postcard</b> · write it, then post it';
+      cap.innerHTML = '<b>' + t().yours + '</b> · ' + t().yoursHint;
       newerBtn.hidden = olderBtn.hidden = true; plies[0].classList.remove('is-on'); plies[1].classList.remove('is-on');
       return;
     }
     var n = V.g.notes.length;
-    cap.innerHTML = '<b>' + esc(V.g.label) + '</b>' + (n > 1 ? ' · ' + (V.i + 1) + ' of ' + n : '');
+    cap.innerHTML = '<b>' + esc(V.g.label) + '</b>' + (n > 1 ? ' · ' + (V.i + 1) + t().of + n : '');
     newerBtn.disabled = V.i === 0; olderBtn.disabled = V.i === n - 1; newerBtn.hidden = olderBtn.hidden = n < 2;
-    flipText.textContent = V.turned ? 'See the front' : 'Read the note';
+    flipText.textContent = V.turned ? t().seeFront : t().readNote;
     plies[0].classList.toggle('is-on', n > 1); plies[1].classList.toggle('is-on', n > 2);
   }
   function setTurned(on, instant) {
@@ -426,7 +464,26 @@
     if (V.open || V.busy) return;
     V.write = false; V.g = g; V.i = i;
     rise(function () { setFront(V.note()); setBack(V.note()); }, function () { fly.focus({ preventScroll: true }); });
+    mark(V.note());
   }
+  // the address names the postcard you hold, so it can be passed on (the homepage deck links here the same way)
+  function mark(n) { try { history.replaceState(null, '', n && n.id && !/^dry-/.test(n.id) ? '#note-' + encodeURIComponent(n.id) : location.pathname + location.search); } catch (e) {} }
+  function fromHash() {
+    var m = /^#note-(.+)$/.exec(location.hash); if (!m || V.busy || WR.posting || (V.open && V.write)) return false;     // never over a card being written
+    var id = m[1]; try { id = decodeURIComponent(id); } catch (e) {}
+    for (var k = 0; k < groups.length; k++) {
+      var g = groups[k], i = g.notes.map(function (n) { return n.id; }).indexOf(id);
+      if (i < 0) continue;
+      if (V.open) { if (V.g === g && V.i === i) return true; closeView(); }
+      landAll();
+      var d = (g.side - sideAt(target) + FACES) % FACES;                 // its side is already facing you: no turn to sit through
+      target = ang = snap(target) - (d > 2 ? d - FACES : d) * STEP; vel = 0; sway = 0; swayV = 0; paint(); settle();
+      openView(g, i);
+      return true;
+    }
+    return false;
+  }
+  addEventListener('hashchange', fromHash);
   function rise(fill, done) {
     var g = V.g;
     away.filter(function (x) { return x.g.el === g.el; }).forEach(land);                 // its own card was still on the way home: it is home now
@@ -488,6 +545,7 @@
     away.push(e); anims[0].finished.then(function () { land(e); }, noop);
     view.classList.remove('is-in', 'is-open', 'is-sent'); html.classList.remove('is-locked'); backdrop(false);
     V.open = false; V.write = false; deck.style.visibility = 'hidden'; fly.style.transform = '';
+    mark(null);
     if (V.opener && V.opener.focus) V.opener.focus({ preventScroll: true });
   }
   function land(e) {
@@ -508,13 +566,13 @@
     if (j < 0 || j >= n) return nudge(dir);
     killMoves();
     if (reduce.matches) {                                             // nothing is dealt: the next note fades in
-      V.i = j; setTurned(true, true); setFront(V.note()); setBack(V.note()); syncBar(); fly.style.transform = ''; fade(fly);
+      V.i = j; setTurned(true, true); setFront(V.note()); setBack(V.note()); syncBar(); fly.style.transform = ''; fade(fly); mark(V.note());
       return;
     }
     var goneX = -(html.clientWidth / 2 + fly.offsetWidth / 2 + 60), gone = 'translateX(' + goneX + 'px) rotate(-9deg)';
     var from = fly.style.transform || 'translateX(0px) rotate(0deg)';
     var ghost = ghostOf();
-    V.i = j; setTurned(true, true); setFront(V.note()); setBack(V.note()); syncBar(); fly.style.transform = '';
+    V.i = j; setTurned(true, true); setFront(V.note()); setBack(V.note()); syncBar(); fly.style.transform = ''; mark(V.note());
     if (dir > 0) {
       var far = Math.abs(goneX - (dx || 0)), out = clamp(far / Math.max(Math.abs(v || 0), 2.4) * 1.3, 180, 320);      // never slower than the hand that threw it
       deck.appendChild(ghost);
@@ -616,15 +674,15 @@
   function say(h) { cap.innerHTML = h; cap.animate(reduce.matches ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: OUT }); }
   function writeForm() {
     if (WR.el) return WR.el;
-    var f = document.createElement('form'); f.className = 'pb rk-write'; f.noValidate = true; f.setAttribute('aria-label', 'Leave a note for Raufan');
+    var f = document.createElement('form'); f.className = 'pb rk-write'; f.noValidate = true;
     f.innerHTML = '<div class="pb-left">' +
-      '<div class="pb-head"><span class="g-lab rk-w-date"></span><span class="pb-title">Thank you for visiting! -Raufan</span></div>' +
-      '<label class="pb-msg"><span class="g-lab">Message</span><textarea class="pb-text" name="message" rows="2" maxlength="60" placeholder="Leave a short note"></textarea></label>' +
-      '<div class="pb-sig"><span class="g-lab">Signature</span><span class="pb-sigbox"><canvas role="img" aria-label="Signature"></canvas><span class="rk-sig-hint" aria-hidden="true">Sign here</span><button type="button" class="rk-clear">Clear</button></span></div>' +
-      '<label class="pb-from"><span class="g-lab">From</span><input class="pb-name" name="name" autocomplete="name" maxlength="40" placeholder="Your name" enterkeyhint="send"></label>' +
+      '<div class="pb-head"><span class="g-lab rk-w-date"></span><span class="pb-title"></span></div>' +
+      '<label class="pb-msg"><span class="g-lab"></span><textarea class="pb-text" name="message" rows="2" maxlength="60"></textarea></label>' +
+      '<div class="pb-sig"><span class="g-lab"></span><span class="pb-sigbox"><canvas role="img"></canvas><span class="rk-sig-hint" aria-hidden="true"></span><button type="button" class="rk-clear"></button></span></div>' +
+      '<label class="pb-from"><span class="g-lab"></span><input class="pb-name" name="name" autocomplete="name" maxlength="40" enterkeyhint="send"></label>' +
       '</div><div class="pb-rule" aria-hidden="true"><span class="pb-credit"></span></div><div class="pb-right">' +
       '<div class="pb-mark" aria-hidden="true"></div>' +
-      '<div class="pb-addr" aria-hidden="true"><span><span class="g-lab">To</span><span class="pb-toname">Raufan</span></span></div></div>';
+      '<div class="pb-addr" aria-hidden="true"></div></div>';
     WR.el = f; WR.msg = $('textarea', f); WR.name = $('input', f); WR.canvas = $('canvas', f); WR.clear = $('.rk-clear', f);
     WR.msg.addEventListener('input', ready); WR.name.addEventListener('input', ready);
     WR.msg.addEventListener('keydown', function (e) { if (e.key === 'Enter' && WR.msg.value.split('\n').length >= 2) e.preventDefault(); });   // the card has two lines
@@ -639,6 +697,16 @@
       WR.cur = null; ready();
     }); });
     return f;
+  }
+  // the form's words, in the language of the page, for the day and the place it is written at
+  function writeWords(now, place) {
+    var f = WR.el, s = t();
+    f.setAttribute('aria-label', s.writeAria);
+    $('.rk-w-date', f).textContent = s.label + ' · ' + longDate(now); $('.pb-title', f).textContent = s.title;
+    $('.pb-msg .g-lab', f).textContent = s.message; $('.pb-sig .g-lab', f).textContent = s.signature; $('.pb-from .g-lab', f).textContent = s.from;
+    WR.msg.placeholder = s.msgPh; WR.name.placeholder = s.namePh; WR.canvas.setAttribute('aria-label', s.signature);
+    $('.rk-sig-hint', f).textContent = s.signHere; WR.clear.textContent = s.clear;
+    $('.pb-credit', f).textContent = credit(place); $('.pb-addr', f).innerHTML = toHTML();
   }
   function strokeAll(x, w) {
     x.lineWidth = w; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = inkColor();
@@ -660,27 +728,26 @@
   function ready() {
     postBtn.disabled = WR.posting || !(WR.msg.value.trim() || WR.name.value.trim() || WR.has);
     postBtn.classList.toggle('is-busy', WR.posting);                  // the button itself shows the card is on its way
-    postBtn.setAttribute('aria-label', WR.posting ? 'Posting' : 'Post it'); postBtn.setAttribute('aria-busy', String(WR.posting));
+    postBtn.setAttribute('aria-label', WR.posting ? t().posting : t().post); postBtn.setAttribute('aria-busy', String(WR.posting));
   }
 
   // the blank card lifts out of its pocket and turns over to the side you write on
   function openWrite() {
     if (V.open || V.busy) return;
     var now = new Date(), where = placeAt(now.toISOString());
-    V.write = true; V.i = 0; V.g = { el: WR.pocket, place: where, notes: [{}], label: 'Your postcard' };
+    V.write = true; V.i = 0; V.g = { el: WR.pocket, place: where, notes: [{}], label: t().yours };
     rise(function () {
       var f = writeForm();
-      $('.rk-w-date', f).textContent = 'Guest card · ' + longDate(now);
-      $('.pb-credit', f).textContent = where ? 'Last seen · ' + (where.credit && where.credit.en || '') : 'Guestbook · muhraufan.com';
-      var mark = $('.pb-mark', f); mark.classList.toggle('has-stamp', !!where);                      // the stamp is on already; the postmark comes when it is posted
-      mark.innerHTML = where ? '<span class="g-stamp"><img src="' + stampSrc(where.key) + '" alt=""></span>' : '';
+      writeWords(now, where);
+      var mk = $('.pb-mark', f); mk.classList.toggle('has-stamp', !!where);                          // the stamp is on already; the postmark comes when it is posted
+      mk.innerHTML = where ? '<span class="g-stamp"><img src="' + stampSrc(where.key) + '" alt=""></span>' : '';
       setBlankFront(WR.pocket.querySelector('.rk-card').getBoundingClientRect().width / deck.offsetWidth);
       back.textContent = ''; back.appendChild(f); sizeSig();
-      view.setAttribute('aria-label', 'Leave a note for Raufan'); ready();
+      view.setAttribute('aria-label', t().writeAria); ready();
       if (!reduce.matches) $('svg', front).animate([{ opacity: 1 }, { opacity: 1, offset: .08 }, { opacity: 0, offset: .3 }, { opacity: 0 }], { duration: OPEN_MS, fill: 'forwards' });   // the plus stays in the pocket
     }, function () {
       front.classList.remove('is-blank');
-      if (where) front.innerHTML = '<img src="' + still(where.key, true) + '" alt="" draggable="false"><figcaption>' + esc(where.credit && where.credit.en || '') + '</figcaption>';
+      if (where) front.innerHTML = frontHTML(where);
       if (fine.matches) WR.msg.focus({ preventScroll: true }); else fly.focus({ preventScroll: true });
     });
   }
@@ -693,7 +760,7 @@
       : import('/components/Guestbook/guestbookService.js?v=3').then(function (m) { return m.addEntry(entry); });
     send.then(function (saved) { if (saved) posted(saved); else unsent(); }, unsent);
   }
-  function unsent() { WR.posting = false; ready(); say('<b>That didn’t send.</b> Your card is still here, try again.'); }
+  function unsent() { WR.posting = false; ready(); say('<b>' + t().unsent + '</b>' + t().unsentMore); }
   // posted: it gets its postmark, then goes into the pocket of the place it was written at
   function posted(saved) {
     var n = noteFrom(saved), key = keyOf(n), find = function () { return groups.filter(function (x) { return x.key === key; })[0]; }, g = find();
@@ -711,8 +778,8 @@
     front.classList.remove('is-blank'); setFront(n); fly.classList.remove('is-write');
     WR.el.classList.add('is-posted'); WR.msg.readOnly = WR.name.readOnly = true; if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     $('.pb-mark', WR.el).insertAdjacentHTML('beforeend', postmark(n));
-    view.setAttribute('aria-label', 'Your postcard, posted');
-    say('<b>Posted. Thank you!</b>' + (html.clientWidth < 600 ? '' : ' It goes in with ' + esc(g.label) + '.'));      // a phone has no room for the second sentence
+    view.setAttribute('aria-label', t().postedAria);
+    say('<b>' + t().posted + '</b>' + (html.clientWidth < 600 ? '' : esc(t().postedMore(g.label))));      // a phone has no room for the second sentence
     var pm = $('.g-pm', back);
     if (pm && !reduce.matches) {                                      // the postmark comes down as it does on the homepage card
       pm.animate([{ opacity: 0 }, { opacity: .62 }], { duration: 90, easing: 'ease-out' });
@@ -729,7 +796,7 @@
   function landed(g) {
     var n = g.notes.length, card = g.el.querySelector('.rk-card'), num = g.el.querySelector('.rk-n');
     card.className = 'rk-card rk-n' + Math.min(4, n);
-    g.el.setAttribute('aria-label', g.label + ', ' + n + (n === 1 ? ' postcard' : ' postcards'));
+    g.el.setAttribute('aria-label', t().pocket(g.label, n));
     if (num && num.textContent !== String(n)) countUp(num, n);
     if (!reduce.matches) card.animate([{ translate: '0 -7px' }, { translate: '0 0' }], { duration: 320, easing: OUT });
   }
@@ -744,17 +811,56 @@
   postBtn.addEventListener('click', post);
 
 
+  // ---------- language ----------
+  var loaded0 = false, failed = false;
+  function applyLang() {
+    var L = lang(), s = t();
+    [].forEach.call(document.querySelectorAll('[data-en][data-ja]'), function (el) { el.textContent = el.dataset[L]; });
+    $('.g-lang').textContent = L === 'ja' ? 'EN' : 'JA'; html.lang = L;
+    stage.setAttribute('aria-label', s.stage); prevBtn.setAttribute('aria-label', s.newerSide); nextBtn.setAttribute('aria-label', s.olderSide);
+    newerBtn.setAttribute('aria-label', s.newer); olderBtn.setAttribute('aria-label', s.older);
+    flipText.textContent = V.turned ? s.seeFront : s.readNote;
+    if (failed) showError(); else if (!loaded0) where.textContent = s.loading;
+    else {
+      groups.forEach(function (g) {                                    // the pockets keep their cards; only their tags are rewritten
+        g.label = labelOf(g); $('.rk-name', g.el).textContent = g.label; g.el.setAttribute('aria-label', s.pocket(g.label, g.notes.length));
+      });
+      $('.rk-name', WR.pocket).textContent = s.leave; WR.pocket.setAttribute('aria-label', s.leaveAria);
+      settle.done = false; settle();
+    }
+    if (L === 'ja' && window.__loadNotoSansJP) window.__loadNotoSansJP();
+  }
+  $('.g-lang').addEventListener('click', function () {
+    var to = lang() === 'ja' ? 'en' : 'ja';
+    try { localStorage.setItem('lang', to); } catch (e) {}
+    html.setAttribute('data-lang', to); applyLang();
+  });
+  function showError() {
+    where.innerHTML = esc(t().error) + '<span class="g-dot" aria-hidden="true">&middot;</span><button type="button" class="g-link">' + esc(t().retry) + '</button>';
+    $('button', where).addEventListener('click', function () { location.href = location.pathname + location.search; });
+  }
+
   // ---------- go ----------
   var ROWS = [];
+  applyLang();
   import('/components/Guestbook/guestbookService.js?v=3').then(function (m) { return m.getEntries(); }).then(function (rows) {
+    // a name, a message, or a real signature: a stray tap in the signature box is not a postcard
+    return Promise.all(rows.map(function (r) {
+      if ((r.name || '').trim() || (r.message || '').trim()) return r;
+      return processSig(r.drawData).then(function (s) { if (s) URL.revokeObjectURL(s.url); return s ? r : null; });
+    }));
+  }).then(function (rows) {
+    rows = rows.filter(Boolean);
     if (DRY && /dry=fresh/.test(location.search)) {                    // test only: as if nobody had written from the current place yet
       var here = placeAt(new Date().toISOString());
       rows = rows.filter(function (r) { var p = placeAt(r.createdAt); return !(p && here && p.key === here.key); });
     }
-    ROWS = rows.slice(); build(ROWS);
+    ROWS = rows.slice(); build(ROWS); loaded0 = true;
     prevBtn.disabled = nextBtn.disabled = false;
+    if (location.hash && fromHash()) return;                           // a link to one postcard: it is already in your hand
     ang = reduce.matches ? rest(0) : rest(0) + 64; paint(); spinTo(rest(0), 0);           // it arrives with the last of a turn
-  }).catch(function () {
-    sub.textContent = 'The postcards didn’t load. Reload to try again.';
+  }).catch(function (err) {
+    console.warn('[Guestbook] could not load notes:', err && err.message);
+    failed = true; showError();
   });
 })();

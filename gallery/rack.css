@@ -1,6 +1,7 @@
-/* Postcard rack prototype. Tokens (--bg, --pc-paper, --pc-ink, --sh-*, --hand) and the card back (.pb, .g-*) come from /gallery/gallery.css. */
+/* Guestbook: the postcard rack. Tokens (--bg, --pc-paper, --pc-ink, --sh-*, --hand), the header (.g-shell, .g-nav, .g-header)
+   and the card back (.pb, .g-*) come from /gallery/gallery.css; the light menu from /css/light.css. */
 .rk-page {
-  --top: 128px;                                  /* room the title takes */
+  --top: 112px;                                  /* room the header takes */
   --bot: 84px;                                   /* room the pager takes */
   --tiers: 3;
   --g: clamp(12px, 1.7vw, 22px);                 /* between two cards, and from a card to the corner wire */
@@ -26,35 +27,30 @@
 html[data-tod="morning"] .rk-page { --sh-x: .27; --sh-y: 16px; --sh-o: .085; --sh-c: #3b4a5e; }
 html[data-tod="golden"] .rk-page { --sh-x: -.32; --sh-y: 12px; --sh-o: .13; --sh-c: #7a4418; --gl-o: .36; }
 html[data-tod="night"] .rk-page { --sh-x: .1; --sh-y: 34px; --sh-o: .55; --sh-c: #000; --gl-o: .16; }
-/* with room beside the rack, the title moves there and the rack takes the full height */
-@media (min-width: 1240px) { .rk-page { --top: 56px; --bot: 76px; } }
+@media (max-width: 640px) { .rk-page { --top: 96px; } }
 @media (max-width: 760px) { .rk-page { --sh-m: .22; } }        /* no wall to either side of the rack on a phone: the shadow stays behind it */
 html[data-theme="dark"] .rk-page { --front-paper: #ebe2d1; --wire: color-mix(in srgb, var(--pc-ink) 52%, var(--bg)); --wire-hi: color-mix(in srgb, var(--pc-ink) 74%, var(--bg)); --paper-edge: rgba(0, 0, 0, .5); }
 
 /* ---------- what sits over the rack ---------- */
 .rk-top, .rk-foot { position: absolute; left: 0; right: 0; z-index: 5; pointer-events: none; }
-.rk-top { top: 0; padding: 20px 24px 0; }
+.rk-top { top: 0; }
+/* the page's own colour behind the header, so no wire runs through its words; it lets go just above the first cards */
 .rk-top::before { content: ''; position: absolute; inset: 0 0 auto; height: calc(var(--top) + 26px); z-index: -1;
-  background: linear-gradient(var(--bg) 0, var(--bg) 58%, color-mix(in srgb, var(--bg) 0%, transparent)); }
-.rk-nav { display: flex; justify-content: space-between; align-items: center; gap: 16px; font-size: 13px; }
-.rk-nav > *, .rk-pager > * { pointer-events: auto; }
-.rk-back { color: var(--text2); text-decoration: none; padding: 8px 0; }
-.rk-back:hover { color: var(--text); }
-.rk-lights { display: flex; gap: 2px; padding: 2px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--border); background: color-mix(in srgb, var(--bg) 70%, transparent); }
-.rk-lights button { border: 0; background: none; padding: 5px 10px; border-radius: 999px; font-size: 12px; color: var(--text3); cursor: pointer; transition: color 160ms ease, background-color 160ms ease; }
-.rk-lights button[aria-pressed="true"] { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
-.rk-head { margin-top: 14px; max-width: 300px; }
-.rk-kicker { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--text3); font-weight: 500; }
-.rk-head h1 { margin-top: 4px; font-size: 22px; line-height: 1.3; font-weight: 500; letter-spacing: -.01em; text-wrap: balance; }
-.rk-sub { margin-top: 4px; font-size: 13px; line-height: 1.6; color: var(--text2); font-variant-numeric: tabular-nums; min-height: 1.6em; }
-@media (min-width: 1240px) { .rk-head { margin-top: 28px; max-width: 270px; } .rk-head h1 { font-size: 26px; } }
-@media (max-width: 480px) { .rk-top { padding: 12px 16px 0; } .rk-lights button { padding: 5px 7px; font-size: 11px; } .rk-head { margin-top: 8px; } }
+  background: linear-gradient(var(--bg) 0, var(--bg) calc(100% - 36px), color-mix(in srgb, var(--bg) 0%, transparent)); }
+/* the site's header, in its own column, set as close to the top as it is on the Timeline: the rack needs the height */
+.rk-top .g-shell { padding-top: 30px; }
+.rk-top .g-nav { margin-bottom: 14px; }
+.rk-top .g-header { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; }
+.rk-top .g-count { text-align: right; }
+.g-nav > *, .rk-pager > * { pointer-events: auto; }
+@media (max-width: 640px) { .rk-top .g-shell { padding-top: 14px; } .rk-top .g-nav { margin-bottom: 10px; } }
 
 .rk-foot { bottom: 0; padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
 .rk-foot::before { content: ''; position: absolute; inset: auto 0 0; height: calc(var(--bot) + 10px); z-index: -1;
   background: linear-gradient(color-mix(in srgb, var(--bg) 0%, transparent), var(--bg) 40%); }
 .rk-pager { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .rk-where { min-width: 9.5em; text-align: center; font-size: 13px; line-height: 1.6; color: var(--text2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rk-where .g-dot { margin: 0 8px; }
 .rk-turn { flex: none; width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: var(--text2); cursor: pointer; display: grid; place-items: center;
   transition: background-color 160ms ease, color 160ms ease, scale 120ms var(--ease-out), opacity 160ms ease; }
 .rk-turn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
