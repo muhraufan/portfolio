@@ -186,6 +186,42 @@ html[data-theme="dark"] .rk-card::after { background: #000; }
 .rk-btn:hover { background: color-mix(in srgb, var(--text) 12%, transparent); }
 .rk-btn:active { scale: .96; }
 #rk-flip { min-width: 132px; }
+.rk-btn[hidden] { display: none; }
+.rk-btn-ink { background: var(--text); color: var(--bg); min-width: 96px; transition: background-color 160ms ease, opacity 160ms ease, scale 120ms var(--ease-out); }
+.rk-btn-ink:hover { background: color-mix(in srgb, var(--text) 86%, var(--bg)); }
+.rk-btn-ink:disabled { opacity: .32; cursor: default; scale: none; }
+.rk-btn-ink:disabled:hover { background: var(--text); }
+.rk-view.is-sent .rk-bar { opacity: 0; pointer-events: none; transition-delay: 0s; }
+
+/* ---------- writing one: the same card back, with fields where the words go ---------- */
+.rk-fly.is-write { cursor: default; }
+.rk-front.is-blank { background: var(--pc-paper); }
+.rk-write, .rk-write textarea, .rk-write input { user-select: text; -webkit-user-select: text; }
+.rk-write textarea.pb-text, .rk-write input.pb-name { display: block; width: 100%; margin: 0; border: 0; border-radius: 0; outline: 0; color: inherit; background-color: transparent; -webkit-appearance: none; appearance: none; }
+.rk-write textarea.pb-text { height: 68px; padding: 0; resize: none; overflow: hidden; }
+.rk-write input.pb-name { text-overflow: clip; transition: box-shadow 160ms ease; }
+.rk-write ::placeholder { color: color-mix(in srgb, var(--pc-ink) 36%, transparent); opacity: 1; }
+.rk-write input.pb-name:focus { box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--pc-ink) 70%, transparent); }
+.rk-write .pb-sigbox { transition: box-shadow 160ms ease; }
+.rk-write canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.rk-sig-hint { position: absolute; left: 0; bottom: 6px; font-family: var(--hand); font-size: 20px; line-height: 1.25; letter-spacing: 0; color: color-mix(in srgb, var(--pc-ink) 36%, transparent); pointer-events: none; transition: opacity 160ms ease; }
+.rk-write.has-sig .rk-sig-hint { opacity: 0; }
+.rk-write.is-posted ::placeholder { color: transparent; }
+.rk-write.is-posted .rk-sig-hint, .rk-write.is-posted .rk-clear { display: none; }
+.rk-write.is-posted canvas { pointer-events: none; }
+.rk-clear { position: absolute; right: -10px; bottom: calc(100% - 5px); padding: 7px 10px;   /* on the line of the "Signature" label */ border: 0; border-radius: 999px; background: none; color: var(--pc-ink); cursor: pointer; font: inherit; font-size: 11px; line-height: 1.5; letter-spacing: .14em; text-transform: uppercase; font-weight: 500;
+  opacity: 0; visibility: hidden; transition: opacity 160ms ease, visibility 0s 160ms, background-color 160ms ease, scale 120ms var(--ease-out); }
+.rk-clear::before { content: ''; position: absolute; inset: -6px -4px; }
+.rk-write.has-sig .rk-clear { opacity: .6; visibility: visible; transition-delay: 0s; }
+.rk-write.has-sig .rk-clear:hover { opacity: .9; background: color-mix(in srgb, var(--pc-ink) 8%, transparent); }
+.rk-clear:active { scale: .96; }
+.rk-clear:focus-visible { outline: 1.5px solid var(--pc-ink); outline-offset: 2px; }
+@container (max-width: 520px) {
+  .rk-write textarea.pb-text { height: 60px; }
+  .rk-write .pb-sig { min-height: 44px; }
+  .rk-sig-hint { bottom: 4px; }
+  .rk-clear { bottom: auto; top: -4px; }
+}
 .rk-bar .rk-turn[hidden] { display: grid; visibility: hidden; }
 @media (max-width: 380px) { .rk-btn { padding: 0 12px; } #rk-flip { min-width: 0; } }
 

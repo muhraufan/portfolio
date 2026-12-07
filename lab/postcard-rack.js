@@ -9,7 +9,7 @@
   var stage = $('#rk-stage'), shBody = $('.rk-sh-body'), where = $('#rk-where'), rack = $('#rk-rack'), sub = $('#rk-sub');
   var prevBtn = $('#rk-prev'), nextBtn = $('#rk-next');
   var view = $('#rk-view'), deck = $('#rk-deck'), fly = $('#rk-fly'), tilt = $('#rk-tilt'), flipper = $('#rk-flipper'), front = $('#rk-front'), back = $('#rk-back');
-  var cap = $('#rk-cap'), bar = $('#rk-bar'), newerBtn = $('#rk-newer'), olderBtn = $('#rk-older'), flipBtn = $('#rk-flip'), flipText = $('#rk-flip-t'), putBtn = $('#rk-put');
+  var cap = $('#rk-cap'), bar = $('#rk-bar'), newerBtn = $('#rk-newer'), olderBtn = $('#rk-older'), flipBtn = $('#rk-flip'), flipText = $('#rk-flip-t'), putBtn = $('#rk-put'), postBtn = $('#rk-post');
   var plies = [$('.rk-ply-1'), $('.rk-ply-2')];
   var reduce = matchMedia('(prefers-reduced-motion: reduce)');
   var OUT = 'cubic-bezier(0.2, 0, 0, 1)';
@@ -128,16 +128,19 @@
   // ---------- data → pockets ----------
   var groups = [], faces = [], ups = [], shades = [], glints = [], total = 0, tiers = 3, cur = 0, apPx = 0;
   function measure() { apPx = rack.clientWidth / 2 || 1; }
+  function placeAt(when) { return window.TL2 && TL2.stampFor ? TL2.stampFor(when) : null; }
+  function noteFrom(e) {
+    return { id: String(e.id), name: (e.name || '').trim(), message: (e.message || '').trim(), date: new Date(e.createdAt), raw: e.drawData, color: e.cardColor, pattern: e.pattern,
+      place: placeAt(e.createdAt), sig: undefined };
+  }
+  function keyOf(n) { return n.place ? 'p:' + n.place.key : 'm:' + n.date.getFullYear() + '-' + n.date.getMonth(); }
   function build(rows) {
-    var notes = rows.map(function (e) {
-      return { id: String(e.id), name: (e.name || '').trim(), message: (e.message || '').trim(), date: new Date(e.createdAt), raw: e.drawData, color: e.cardColor, pattern: e.pattern,
-        place: window.TL2 && TL2.stampFor ? TL2.stampFor(e.createdAt) : null, sig: undefined };
-    }).filter(function (n) { return n.message || n.raw || n.name; });
+    var notes = rows.map(noteFrom).filter(function (n) { return n.message || n.raw || n.name; });
     notes.sort(function (a, b) { return b.date - a.date; });
-    total = notes.length;
+    total = notes.length; groups = []; faces = []; ups = []; shades = []; glints = [];
     var by = {};
     notes.forEach(function (n) {
-      var key = n.place ? 'p:' + n.place.key : 'm:' + n.date.getFullYear() + '-' + n.date.getMonth();
+      var key = keyOf(n);
       if (!by[key]) {
         by[key] = { key: key, place: n.place, notes: [],
           label: n.place ? String(n.place.credit && n.place.credit.en || '').split(' · ')[0] : MONTHS_LONG[n.date.getMonth()] + ' ' + n.date.getFullYear() };
@@ -169,10 +172,11 @@
   function pocketEl(p) {
     var el;
     if (p.leave) {
-      el = document.createElement('a'); el.className = 'rk-pocket rk-leave'; el.href = '/?guestcard=open'; el.setAttribute('aria-label', 'Leave a postcard of your own');
+      el = document.createElement('button'); el.type = 'button'; el.className = 'rk-pocket rk-leave'; el.setAttribute('aria-label', 'Leave a postcard of your own');
       el.innerHTML = '<span class="rk-lean"><span class="rk-card"><i class="rk-blank-stamp"></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>' + WIRE + '</span>' + tag('Leave yours here');
       el.style.setProperty('--w', '.8');
-      el.addEventListener('click', function (e) { if (dragged) e.preventDefault(); });
+      WR.pocket = el;
+      el.addEventListener('click', function () { if (!dragged) openWrite(); });      // written here, on the rack: no trip to the homepage
       return el;
     }
     if (p.empty) {
@@ -305,13 +309,16 @@
   }, { passive: false });
 
   // ---------- reading ----------
-  var V = { open: false, g: null, i: 0, turned: true, busy: false, note: function () { return V.g.notes[V.i]; } };
+  var V = { open: false, write: false, g: null, i: 0, turned: true, busy: false, note: function () { return V.g.notes[V.i]; } };
+  var fine = matchMedia('(hover: hover) and (pointer: fine)'), coarse = matchMedia('(pointer: coarse)');
   var OVER = 34, UNDER = 62;                                          // the caption above the card, the buttons below it
   function targetRect() {
     var vw = html.clientWidth, vh = innerHeight;
     var W = Math.min(720, vw - (vw < 600 ? 24 : 120), (vh - OVER - UNDER - 32) * 4 / 3);
     W = Math.max(Math.min(240, vw - 16), W); var H = W * .75;
-    return { left: (vw - W) / 2, top: Math.max(OVER + 8, (vh - H - OVER - UNDER) / 2 + OVER), width: W, height: H };
+    var top = Math.max(OVER + 8, (vh - H - OVER - UNDER) / 2 + OVER);
+    if (V.write && coarse.matches) top = Math.min(top, OVER + 20);        // writing on a phone: the card sits high, clear of the keyboard
+    return { left: (vw - W) / 2, top: top, width: W, height: H };
   }
   function place(r) {
     deck.style.left = r.left + 'px'; deck.style.top = r.top + 'px'; deck.style.width = r.width + 'px'; deck.style.height = r.height + 'px';
@@ -339,6 +346,12 @@
     }
   }
   function syncBar() {
+    flipBtn.hidden = V.write; postBtn.hidden = !V.write; fly.classList.toggle('is-write', V.write);
+    if (V.write) {
+      cap.innerHTML = '<b>Your postcard</b> · write it, then post it';
+      newerBtn.hidden = olderBtn.hidden = true; plies[0].classList.remove('is-on'); plies[1].classList.remove('is-on');
+      return;
+    }
     var n = V.g.notes.length;
     cap.innerHTML = '<b>' + esc(V.g.label) + '</b>' + (n > 1 ? ' · ' + (V.i + 1) + ' of ' + n : '');
     newerBtn.disabled = V.i === 0; olderBtn.disabled = V.i === n - 1; newerBtn.hidden = olderBtn.hidden = n < 2;
@@ -362,32 +375,42 @@
   // it lifts out of the pocket, comes to you, and turns over on the way
   function openView(g, i) {
     if (V.open || V.busy) return;
-    V.open = true; V.busy = true; V.g = g; V.i = i; V.opener = document.activeElement;
-    view.hidden = false; html.classList.add('is-locked');
-    var r = targetRect(); place(r); setFront(V.note()); setBack(V.note()); setTurned(true, true); syncBar();
+    V.write = false; V.g = g; V.i = i;
+    rise(function () { setFront(V.note()); setBack(V.note()); }, function () { fly.focus({ preventScroll: true }); });
+  }
+  function rise(fill, done) {
+    var g = V.g;
+    V.open = true; V.busy = true; V.opener = document.activeElement;
+    view.hidden = false; html.classList.add('is-locked'); backdrop(true);
+    var r = targetRect(); place(r); fill(); setTurned(true, true); syncBar();
     var p = pocketPose(r), ms = reduce.matches ? 1 : 680;
     if (g.notes.length === 1) g.el.querySelector('.rk-card').classList.add('is-out');     // a pocket of one is empty while you hold its card
     requestAnimationFrame(function () { view.classList.add('is-in'); });
     var a = fly.animate([{ transform: pose(p), easing: 'cubic-bezier(.3,0,.4,1)' }, { transform: pose(p, true), offset: .22, easing: OUT }, { transform: HELD }], { duration: ms, fill: 'both' });
     var b = flipper.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(0deg)', offset: .22, easing: OUT }, { transform: 'rotateY(180deg)' }], { duration: ms, fill: 'both' });
-    a.finished.then(function () { a.cancel(); b.cancel(); V.busy = false; fly.focus({ preventScroll: true }); }, function () {});
+    a.finished.then(function () { a.cancel(); b.cancel(); V.busy = false; if (done) done(); }, function () {});
   }
-  function closeView() {
-    if (!V.open || V.busy) return;
+  // while a card is held, the rack behind it is out of reach
+  function backdrop(on) { stage.inert = on; $('.rk-top').inert = on; $('.rk-foot').inert = on; }
+  function closeView(done) {
+    if (typeof done !== 'function') done = null;
+    if (!V.open || V.busy || WR.posting) return;
+    if (V.write) setBlankFront();                                    // an unposted card goes back as it came: blank
     V.busy = true; killMoves(); level(); fly.style.transform = ''; view.classList.remove('is-in');
     var r = targetRect(), p = pocketPose(r), ms = reduce.matches ? 1 : 520;
     var a = fly.animate([{ transform: HELD, easing: OUT }, { transform: pose(p, true), offset: .74, easing: 'cubic-bezier(.4,0,.8,.6)' }, { transform: pose(p) }], { duration: ms, fill: 'both' });
     var b = flipper.animate([{ transform: 'rotateY(' + (V.turned ? 180 : 0) + 'deg)', easing: OUT }, { transform: 'rotateY(0deg)', offset: .74 }, { transform: 'rotateY(0deg)' }], { duration: ms, fill: 'both' });
     a.finished.then(function () {
       V.g.el.querySelector('.rk-card').classList.remove('is-out');
-      view.hidden = true; a.cancel(); b.cancel(); html.classList.remove('is-locked');
-      V.open = false; V.busy = false;
+      view.hidden = true; view.classList.remove('is-sent'); a.cancel(); b.cancel(); html.classList.remove('is-locked'); backdrop(false);
+      V.open = false; V.busy = false; V.write = false;
       if (V.opener && V.opener.focus) V.opener.focus({ preventScroll: true });
+      if (done) done();
     }, function () {});
   }
   // the pocket is a small deck: the card you hold goes off to the left, the next one rises from under it. Going back, it returns from the left.
   function swap(dir) {
-    if (!V.open || V.busy) return;
+    if (!V.open || V.busy || V.write) return;
     var n = V.g.notes.length, j = V.i + dir;
     if (j < 0 || j >= n) return nudge(dir);
     killMoves();
@@ -408,17 +431,17 @@
     }
   }
   function nudge(dir) { killMoves(); fly.style.transform = ''; run(fly, [{ transform: 'translateX(0px)' }, { transform: 'translateX(' + (dir > 0 ? -14 : 14) + 'px)' }, { transform: 'translateX(0px)' }], 280, OUT); }
-  function flip() { if (V.open && !V.busy) { setTurned(!V.turned); syncBar(); } }
+  function flip() { if (V.open && !V.busy && !V.write) { setTurned(!V.turned); syncBar(); } }
   newerBtn.addEventListener('click', function () { swap(-1); });
   olderBtn.addEventListener('click', function () { swap(1); });
   flipBtn.addEventListener('click', flip);
-  putBtn.addEventListener('click', closeView);
-  $('#rk-dim').addEventListener('click', closeView);
+  putBtn.addEventListener('click', function () { closeView(); });
+  $('#rk-dim').addEventListener('click', function () { if (!V.write) closeView(); });      // a stray click must not throw away what you wrote
 
   // the held card: a tap turns it over, a sideways drag deals the next one
   var hold = null, held = false;
   fly.addEventListener('pointerdown', function (e) {
-    if (e.button || !V.open || V.busy) return;
+    if (e.button || !V.open || V.busy || V.write) return;
     held = false; hold = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, dx: 0, lx: e.clientX, lt: e.timeStamp, v: 0 };
   });
   fly.addEventListener('pointermove', function (e) {
@@ -452,9 +475,8 @@
   fly.addEventListener('click', function (e) { if (held) { held = false; return; } if (!e.target.closest('a, button')) flip(); });
 
   // held under a mouse, the card leans a little toward it, as paper does in a hand
-  var fine = matchMedia('(hover: hover) and (pointer: fine)');
   deck.addEventListener('pointermove', function (e) {
-    if (!fine.matches || reduce.matches || V.busy || (hold && hold.moved)) return;
+    if (!fine.matches || reduce.matches || V.busy || V.write || (hold && hold.moved)) return;
     var r = deck.getBoundingClientRect(), px = clamp((e.clientX - r.left) / r.width, 0, 1) - .5, py = clamp((e.clientY - r.top) / r.height, 0, 1) - .5;
     tilt.style.transform = 'rotateX(' + (-py * 5).toFixed(2) + 'deg) rotateY(' + (px * 6).toFixed(2) + 'deg)';
   });
@@ -464,6 +486,11 @@
   document.addEventListener('keydown', function (e) {
     if (!V.open) return;
     if (e.key === 'Escape') { e.preventDefault(); closeView(); }
+    else if (V.write) {
+      if (e.key !== 'Tab') return;                                   // arrows, space and Enter belong to the writing
+      var ws = [WR.msg, WR.clear, WR.name, putBtn, postBtn].filter(function (b) { return b.offsetParent && !b.disabled; });
+      var wa = ws.indexOf(document.activeElement); e.preventDefault(); ws[wa < 0 ? 0 : (wa + (e.shiftKey ? -1 : 1) + ws.length) % ws.length].focus();
+    }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); swap(-1); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); swap(1); }
     else if ((e.key === ' ' || e.key === 'Enter') && e.target === fly) { e.preventDefault(); flip(); }
@@ -473,11 +500,140 @@
       e.preventDefault(); stops[to].focus();
     }
   });
-  addEventListener('resize', function () { measure(); if (V.open) place(targetRect()); });
+  addEventListener('resize', function () { measure(); if (V.open) { place(targetRect()); if (V.write) sizeSig(); } });
+
+  // ---------- leaving a postcard: written here, on the rack ----------
+  // "?dry" runs the whole flow without writing to the real guestbook
+  var DRY = /[?&]dry(=|&|$)/.test(location.search);
+  var WR = { el: null, pocket: null, strokes: [], cur: null, has: false, posting: false, ctx: null };
+  function inkColor() { return getComputedStyle(view).getPropertyValue('--pc-ink').trim() || '#2a2827'; }
+  function paperColor() { var c = getComputedStyle(view).getPropertyValue('--pc-paper').trim(); return /^#[0-9a-f]{6}$/i.test(c) ? c : '#f3ebdd'; }
+  function setBlankFront() { front.innerHTML = '<i class="rk-blank-stamp"></i>'; front.classList.add('is-blank'); }
+  function writeForm() {
+    if (WR.el) return WR.el;
+    var f = document.createElement('form'); f.className = 'pb rk-write'; f.noValidate = true; f.setAttribute('aria-label', 'Leave a note for Raufan');
+    f.innerHTML = '<div class="pb-left">' +
+      '<div class="pb-head"><span class="g-lab rk-w-date"></span><span class="pb-title">Thank you for visiting! -Raufan</span></div>' +
+      '<label class="pb-msg"><span class="g-lab">Message</span><textarea class="pb-text" name="message" rows="2" maxlength="60" placeholder="Leave a short note"></textarea></label>' +
+      '<div class="pb-sig"><span class="g-lab">Signature</span><span class="pb-sigbox"><canvas role="img" aria-label="Signature"></canvas><span class="rk-sig-hint" aria-hidden="true">Sign here</span><button type="button" class="rk-clear">Clear</button></span></div>' +
+      '<label class="pb-from"><span class="g-lab">From</span><input class="pb-name" name="name" autocomplete="name" maxlength="40" placeholder="Your name" enterkeyhint="send"></label>' +
+      '</div><div class="pb-rule" aria-hidden="true"><span class="pb-credit"></span></div><div class="pb-right">' +
+      '<div class="pb-mark" aria-hidden="true"></div>' +
+      '<div class="pb-addr" aria-hidden="true"><span><span class="g-lab">To</span><span class="pb-toname">Raufan</span></span></div></div>';
+    WR.el = f; WR.msg = $('textarea', f); WR.name = $('input', f); WR.canvas = $('canvas', f); WR.clear = $('.rk-clear', f);
+    WR.msg.addEventListener('input', ready); WR.name.addEventListener('input', ready);
+    WR.msg.addEventListener('keydown', function (e) { if (e.key === 'Enter' && WR.msg.value.split('\n').length >= 2) e.preventDefault(); });   // the card has two lines
+    f.addEventListener('submit', function (e) { e.preventDefault(); post(); });
+    WR.clear.addEventListener('click', function () { WR.strokes = []; WR.has = false; f.classList.remove('has-sig'); redraw(); ready(); });
+    // the signature: drawn in the card's own ink
+    function pt(e) { var r = WR.canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * WR.canvas.offsetWidth, (e.clientY - r.top) / r.height * WR.canvas.offsetHeight]; }
+    WR.canvas.addEventListener('pointerdown', function (e) { if (WR.posting) return; e.preventDefault(); try { WR.canvas.setPointerCapture(e.pointerId); } catch (err) {} WR.cur = [pt(e)]; WR.strokes.push(WR.cur); });
+    WR.canvas.addEventListener('pointermove', function (e) { if (!WR.cur) return; WR.cur.push(pt(e)); redraw(); });
+    ['pointerup', 'pointercancel'].forEach(function (n) { WR.canvas.addEventListener(n, function () {
+      if (WR.cur && WR.cur.length > 1) { WR.has = true; f.classList.add('has-sig'); } else if (WR.cur) WR.strokes.pop();
+      WR.cur = null; ready();
+    }); });
+    return f;
+  }
+  function strokeAll(x, w) {
+    x.lineWidth = w; x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = inkColor();
+    WR.strokes.forEach(function (s) { x.beginPath(); s.forEach(function (q, i) { i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1]); }); x.stroke(); });
+  }
+  function sizeSig() {
+    var c = WR.canvas, w = c.offsetWidth, h = c.offsetHeight, d = Math.min(3, window.devicePixelRatio || 1);
+    if (!w || !h) return;
+    c.width = Math.round(w * d); c.height = Math.round(h * d); WR.ctx = c.getContext('2d'); WR.ctx.setTransform(d, 0, 0, d, 0, 0); redraw();
+  }
+  function redraw() { if (!WR.ctx) return; WR.ctx.clearRect(0, 0, WR.canvas.offsetWidth, WR.canvas.offsetHeight); strokeAll(WR.ctx, 1.8); }
+  function signaturePNG() {
+    if (!WR.has || !WR.strokes.length) return null;
+    var c = document.createElement('canvas'), w = WR.canvas.offsetWidth, h = WR.canvas.offsetHeight;
+    c.width = Math.max(1, Math.round(w * 2)); c.height = Math.max(1, Math.round(h * 2));
+    var x = c.getContext('2d'); x.scale(2, 2); strokeAll(x, 1.8);
+    return c.toDataURL('image/png');
+  }
+  function ready() { postBtn.disabled = WR.posting || !(WR.msg.value.trim() || WR.name.value.trim() || WR.has); }
+
+  // the blank card lifts out of its pocket and turns over to the side you write on
+  function openWrite() {
+    if (V.open || V.busy) return;
+    var now = new Date(), where = placeAt(now.toISOString());
+    V.write = true; V.i = 0; V.g = { el: WR.pocket, place: where, notes: [{}], label: 'Your postcard' };
+    rise(function () {
+      var f = writeForm();
+      $('.rk-w-date', f).textContent = 'Guest card · ' + longDate(now);
+      $('.pb-credit', f).textContent = where ? 'Last seen · ' + (where.credit && where.credit.en || '') : 'Guestbook · muhraufan.com';
+      var mark = $('.pb-mark', f); mark.classList.toggle('has-stamp', !!where);                      // the stamp is on already; the postmark comes when it is posted
+      mark.innerHTML = where ? '<span class="g-stamp"><img src="' + stampSrc(where.key) + '" alt=""></span>' : '';
+      setBlankFront(); back.textContent = ''; back.appendChild(f);
+      view.setAttribute('aria-label', 'Leave a note for Raufan'); ready();
+    }, function () {
+      front.classList.remove('is-blank');
+      if (where) front.innerHTML = '<img src="' + still(where.key, true) + '" alt="" draggable="false"><figcaption>' + esc(where.credit && where.credit.en || '') + '</figcaption>';
+      sizeSig();
+      if (fine.matches) WR.msg.focus({ preventScroll: true }); else fly.focus({ preventScroll: true });
+    });
+  }
+  function post() {
+    if (!V.open || !V.write || V.busy || WR.posting || postBtn.disabled) return;
+    WR.posting = true; ready(); cap.innerHTML = 'Posting…';
+    var entry = { name: WR.name.value, message: WR.msg.value, drawData: signaturePNG(), cardColor: paperColor(), pattern: null };
+    var send = DRY
+      ? new Promise(function (res) { setTimeout(function () { res({ id: 'dry-' + Date.now(), name: entry.name, message: entry.message, drawData: entry.drawData, cardColor: entry.cardColor, pattern: null, createdAt: new Date().toISOString() }); }, 500); })
+      : import('/components/Guestbook/guestbookService.js?v=3').then(function (m) { return m.addEntry(entry); });
+    send.then(function (saved) { if (saved) posted(saved); else unsent(); }, unsent);
+  }
+  function unsent() { WR.posting = false; ready(); cap.innerHTML = '<b>That didn’t send.</b> Your card is still here, try again.'; }
+  // posted: it gets its postmark, then goes into the pocket of the place it was written at
+  function posted(saved) {
+    var n = noteFrom(saved), key = keyOf(n), find = function () { return groups.filter(function (x) { return x.key === key; })[0]; }, g = find();
+    WR.posting = false; V.write = false; V.busy = true; view.classList.add('is-sent');
+    ROWS.unshift(saved);
+    if (g) { g.notes.unshift(n); total++; WR.pocket.querySelector('.rk-card').classList.remove('is-out'); }
+    else {                                                            // the first card from this place: the rack makes a pocket for it
+      build(ROWS); paint(); g = find(); n = g.notes[0];
+      g.el.querySelector('.rk-card').classList.add('is-out');
+    }
+    V.g = g; V.i = 0; V.opener = g.el;
+    if (g.side !== sideAt(target)) { var d = (g.side - sideAt(target) + FACES) % FACES; spinTo(snap(target) - (d > 2 ? d - FACES : d) * STEP); }   // its pocket comes round to meet it
+    settle.done = false; settle();
+    // the card you wrote is the card that goes in: nothing on it moves, it only gets its postmark
+    front.classList.remove('is-blank'); setFront(n); fly.classList.remove('is-write');
+    WR.el.classList.add('is-posted'); WR.msg.readOnly = WR.name.readOnly = true; if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    $('.pb-mark', WR.el).insertAdjacentHTML('beforeend', postmark(n));
+    view.setAttribute('aria-label', 'Your postcard, posted');
+    cap.innerHTML = '<b>Posted. Thank you!</b>' + (html.clientWidth < 600 ? '' : ' It goes in with ' + esc(g.label) + '.');      // a phone has no room for the second sentence
+    var pm = $('.g-pm', back);
+    if (pm && !reduce.matches) {                                      // the postmark comes down as it does on the homepage card
+      pm.animate([{ opacity: 0 }, { opacity: .62 }], { duration: 90, easing: 'ease-out' });
+      pm.animate([{ transform: 'rotate(-5deg) scale(1.35)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.25, 1.4, 0.5, 1)' });
+    }
+    setTimeout(function () {
+      V.busy = false;
+      closeView(function () {
+        landed(g);                                                    // and the next card starts clean
+        WR.msg.value = ''; WR.name.value = ''; WR.msg.readOnly = WR.name.readOnly = false; WR.strokes = []; WR.has = false; WR.el.classList.remove('has-sig', 'is-posted'); redraw();
+      });
+    }, reduce.matches ? 700 : 1400);
+  }
+  // the pocket takes it: one more in the stack, one more on the tag
+  function landed(g) {
+    var n = g.notes.length, card = g.el.querySelector('.rk-card'), num = g.el.querySelector('.rk-n');
+    card.className = 'rk-card rk-n' + Math.min(4, n); if (num) num.textContent = n;
+    g.el.setAttribute('aria-label', g.label + ', ' + n + (n === 1 ? ' postcard' : ' postcards'));
+    if (!reduce.matches) card.animate([{ translate: '0 -7px' }, { translate: '0 0' }], { duration: 320, easing: OUT });
+  }
+  postBtn.addEventListener('click', post);
+
 
   // ---------- go ----------
+  var ROWS = [];
   import('/components/Guestbook/guestbookService.js?v=3').then(function (m) { return m.getEntries(); }).then(function (rows) {
-    build(rows);
+    if (DRY && /dry=fresh/.test(location.search)) {                    // test only: as if nobody had written from the current place yet
+      var here = placeAt(new Date().toISOString());
+      rows = rows.filter(function (r) { var p = placeAt(r.createdAt); return !(p && here && p.key === here.key); });
+    }
+    ROWS = rows.slice(); build(ROWS);
     prevBtn.disabled = nextBtn.disabled = false;
     ang = reduce.matches ? rest(0) : rest(0) + 64; paint(); spinTo(rest(0), 0);           // it arrives with the last of a turn
   }).catch(function () {
