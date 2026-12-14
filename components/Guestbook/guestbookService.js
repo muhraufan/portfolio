@@ -11,6 +11,7 @@
 //   │ signature_data   │ text (null)  │  // base64 PNG
 //   │ card_color       │ text (null)  │  // hex string, e.g. '#E8541A'
 //   │ pattern          │ text (null)  │  // pattern key
+//   │ stickers         │ jsonb (null) │  // stickers stuck on at apps.muhraufan.com
 //   │ created_at       │ timestamptz  │
 //   └──────────────────┴──────────────┘
 
@@ -83,6 +84,7 @@ export function rowToEntry(row) {
     drawData: row.signature_data ?? null,
     cardColor: row.card_color ?? DEFAULT_CARD_COLOR,
     pattern: row.pattern ?? null,
+    stickers: row.stickers ?? null,
     createdAt: row.created_at,
   };
 }
