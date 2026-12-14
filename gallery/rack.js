@@ -155,16 +155,16 @@
   function credit(place) { return place ? t().seen + creditOf(place) : t().credit; }
   function toHTML() { var s = t(); return '<span>' + (s.to ? '<span class="g-lab">' + s.to + '</span>' : '') + '<span class="pb-toname">' + s.toName + '</span></span>'; }
   function bigBody(n) {
-    var s = t(), st = n.place ? '<span class="g-stamp"><img src="' + stampSrc(n.place.key) + '" alt=""></span>' : '';
+    var s = t(), stamped = n.place && !(window.CardStickers && CardStickers.onStamp(n.stickers)), st = stamped ? '<span class="g-stamp"><img src="' + stampSrc(n.place.key) + '" alt=""></span>' : '';
     return '<div class="pb"><div class="pb-left">' +
       '<div class="pb-head"><span class="g-lab">' + s.label + ' · ' + esc(longDate(n.date)) + '</span><span class="pb-title">' + s.title + '</span></div>' +
       '<div class="pb-msg"><span class="g-lab">' + s.message + '</span><p class="pb-text">' + (n.message ? esc(n.message) : '<span class="g-sr">' + s.noMsg + '</span>') + '</p></div>' +
       '<div class="pb-sig"><span class="g-lab">' + s.signature + '</span><span class="pb-sigbox" role="img" aria-label="' + (n.sig ? s.signature : s.noSig) + '">' + ink(n) + '</span></div>' +
       '<div class="pb-from"><span class="g-lab">' + s.from + '</span><span class="pb-name' + (n.name ? '' : ' is-anon') + '">' + esc(n.name || s.anon) + '</span></div>' +
       '</div><div class="pb-rule" aria-hidden="true"><span class="pb-credit">' + esc(credit(n.place)) + '</span></div><div class="pb-right">' +
-      '<div class="pb-mark' + (n.place ? ' has-stamp' : '') + '" aria-hidden="true">' + st + postmark(n) + '</div>' +
+      '<div class="pb-mark' + (stamped ? ' has-stamp' : '') + '" aria-hidden="true">' + st + postmark(n) + '</div>' +
       '<div class="pb-addr" aria-hidden="true">' + toHTML() + '</div>' +
-      '</div></div>';
+      '</div>' + (window.CardStickers ? CardStickers.mark(n.stickers) : '') + '</div>';
   }
   // signatures: crop to the strokes, keep only the alpha, let CSS ink it (as the Guestbook does)
   function processSig(src) {
@@ -194,14 +194,14 @@
   function measure() { apPx = rack.clientWidth / 2 || 1; }
   function placeAt(when) { return window.TL2 && TL2.stampFor ? TL2.stampFor(when) : null; }
   function noteFrom(e) {
-    return { id: String(e.id), name: (e.name || '').trim(), message: (e.message || '').trim(), date: new Date(e.createdAt), raw: e.drawData, color: e.cardColor, pattern: e.pattern,
+    return { id: String(e.id), name: (e.name || '').trim(), message: (e.message || '').trim(), date: new Date(e.createdAt), raw: e.drawData, color: e.cardColor, pattern: e.pattern, stickers: e.stickers,
       place: placeAt(e.createdAt), sig: undefined };
   }
   function keyOf(n) { return n.place ? 'p:' + n.place.key : 'm:' + n.date.getFullYear() + '-' + n.date.getMonth(); }
   // a pocket is named for its place, or for its month when the note is older than "Last seen"
   function labelOf(g) { return g.place ? creditOf(g.place).split(' · ')[0] : t().month(g.when); }
   function build(rows) {
-    var notes = rows.map(noteFrom).filter(function (n) { return n.message || n.raw || n.name; });
+    var notes = rows.map(noteFrom).filter(function (n) { return n.message || n.raw || n.name || (window.CardStickers && CardStickers.has(n.stickers)); });
     notes.sort(function (a, b) { return b.date - a.date; });
     total = notes.length; groups = []; faces = []; parts = []; ups = []; shades = []; glints = [];
     var by = {};
@@ -424,6 +424,7 @@
   function frontHTML(place) { return '<img src="' + still(place.key, true) + '" alt="" draggable="false"><figcaption>' + esc(creditOf(place)) + '</figcaption>'; }
   function setBack(n) {
     back.innerHTML = bigBody(n);
+    if (window.CardStickers) CardStickers.fill(back);
     view.setAttribute('aria-label', t().viewAria(n.name || t().anon, longDate(n.date)));
     if (n.sig === undefined && n.raw) {
       n.sig = null;
@@ -757,7 +758,7 @@
     var entry = { name: WR.name.value, message: WR.msg.value, drawData: signaturePNG(), cardColor: paperColor(), pattern: null };
     var send = DRY
       ? new Promise(function (res) { setTimeout(function () { res({ id: 'dry-' + Date.now(), name: entry.name, message: entry.message, drawData: entry.drawData, cardColor: entry.cardColor, pattern: null, createdAt: new Date().toISOString() }); }, 500); })
-      : import('/components/Guestbook/guestbookService.js?v=3').then(function (m) { return m.addEntry(entry); });
+      : import('/components/Guestbook/guestbookService.js?v=4').then(function (m) { return m.addEntry(entry); });
     send.then(function (saved) { if (saved) posted(saved); else unsent(); }, unsent);
   }
   function unsent() { WR.posting = false; ready(); say('<b>' + t().unsent + '</b>' + t().unsentMore); }
@@ -843,10 +844,10 @@
   // ---------- go ----------
   var ROWS = [];
   applyLang();
-  import('/components/Guestbook/guestbookService.js?v=3').then(function (m) { return m.getEntries(); }).then(function (rows) {
+  import('/components/Guestbook/guestbookService.js?v=4').then(function (m) { return m.getEntries(); }).then(function (rows) {
     // a name, a message, or a real signature: a stray tap in the signature box is not a postcard
     return Promise.all(rows.map(function (r) {
-      if ((r.name || '').trim() || (r.message || '').trim()) return r;
+      if ((r.name || '').trim() || (r.message || '').trim() || (window.CardStickers && CardStickers.has(r.stickers))) return r;
       return processSig(r.drawData).then(function (s) { if (s) URL.revokeObjectURL(s.url); return s ? r : null; });
     }));
   }).then(function (rows) {

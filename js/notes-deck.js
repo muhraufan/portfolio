@@ -52,6 +52,7 @@
   function real(entry) {
     var msg = String(entry.message || '').replace(/\s+/g, ' ').trim();
     if (msg) return true;
+    if (window.CardStickers && CardStickers.has(entry.stickers)) return true;   // a card with only stickers on it is still a card
     var sig = entry.drawData || '';
     return sig.indexOf('data:image') === 0 && sig.length > 180;
   }
@@ -107,8 +108,9 @@
       '<text font-size="6.6" fill="currentColor"><textPath href="#' + id + '" startOffset="0" textLength="148" lengthAdjust="spacing">' + esc(ring) + '</textPath></text>' +
       '<text x="95" y="43" text-anchor="middle" font-size="9" letter-spacing=".5" fill="currentColor">' + pmDate(note.date) + '</text></svg>';
   }
+  function hasStamp(note) { return !!(note.place && note.place.img) && !(window.CardStickers && CardStickers.onStamp(note.stickers)); }
   function stamp(note) {
-    return note.place && note.place.img ? '<span class="g-stamp"><img src="' + note.place.img + '" alt=""></span>' : '';
+    return hasStamp(note) ? '<span class="g-stamp"><img src="' + note.place.img + '" alt=""></span>' : '';
   }
   function ink(note) {
     return note.sig ? '<i class="g-ink" style="--sig:url(&quot;' + note.sig.url + '&quot;);--ar:' + note.sig.ar.toFixed(3) + ';--fw:' + note.sig.fw.toFixed(3) + '"></i>' : '';
@@ -121,9 +123,9 @@
       '<span class="gc-sig">' + ink(note) + '</span>' +
       '<span class="gc-from"><span class="g-lab">' + s.from + '</span><span class="gc-name' + (note.name ? '' : ' is-anon') + '">' + esc(name) + '</span></span>' +
       '</span><span class="gc-rule"></span><span class="gc-right">' +
-      '<span class="gc-mark' + (note.place && note.place.img ? ' has-stamp' : '') + '">' + stamp(note) + postmark(note) + '</span>' +
+      '<span class="gc-mark' + (hasStamp(note) ? ' has-stamp' : '') + '">' + stamp(note) + postmark(note) + '</span>' +
       '<span class="gc-to"><span class="gc-toname">' + esc(s.to) + '</span></span>' +
-      '</span></span>';
+      '</span>' + (window.CardStickers ? CardStickers.mark(note.stickers) : '') + '</span>';
   }
 
   function hash(str) {
@@ -227,6 +229,7 @@
         cards[i].setAttribute('aria-label', t().open(note.name || t().anon));
         cards[i].innerHTML = '<span class="gc-fit">' + body(note) + '</span>';
       });
+      if (window.CardStickers) CardStickers.fill(fan);
       return;
     }
     [].forEach.call(fan.querySelectorAll('.vn-card, .gc-skel'), function (el) { el.remove(); });
@@ -241,6 +244,7 @@
       a.innerHTML = '<span class="gc-fit">' + body(note) + '</span>';
       fan.insertBefore(a, allLink);
     });
+    if (window.CardStickers) CardStickers.fill(fan);
     stage.setAttribute('aria-busy', 'false');
     paintCount();
     if (!reduce.matches) requestAnimationFrame(function () { fan.classList.add('is-in'); });
@@ -264,7 +268,7 @@
   function boot() {
     var dataReady = (window.TL2 && TL2.stampFor) ? Promise.resolve() : loadScript('/timeline/lib/data.js?v=9');
     dataReady.then(function () {
-      return import('/components/Guestbook/guestbookService.js?v=3');
+      return import('/components/Guestbook/guestbookService.js?v=4');
     }).then(function (mod) {
       return mod.getEntries();
     }).then(function (rows) {
@@ -276,6 +280,7 @@
           message: String(e.message || '').replace(/\s+/g, ' ').trim(),
           date: new Date(e.createdAt),
           raw: e.drawData,
+          stickers: e.stickers,
           place: place,
           sig: null
         };
