@@ -44,6 +44,9 @@
   color: #17150f; background: #fffdf8; box-shadow: 0 0 0 1.25px #17150f, 0 2px 0 0 #17150f;
   transition: translate 0.15s ease-out, box-shadow 0.15s ease-out;
 }
+/* the label takes the width of the language on show, so the arrow sits next to the words */
+.pke-cue .lang-stack { display: inline-grid; align-items: center; white-space: nowrap; min-height: 0 !important; } /* one line, whatever height the site's script reserves */
+html:not([data-lang="ja"]) .pke-cue .lang-layer[lang="ja"], html[data-lang="ja"] .pke-cue .lang-layer[lang="en"] { display: none; }
 .pke-arrow { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s cubic-bezier(0.23, 1, 0.32, 1); }
 .pke-print { position: absolute; left: 27px; bottom: 23px; font-size: 8.5px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: rgba(var(--pke-line), 0.6); }
 
