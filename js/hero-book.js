@@ -33,7 +33,7 @@
   }
   var SAY = {
     en: { shut: 'A pop-up book of the place Raufan was last seen. Press Enter to open it.', open: 'Pop-up book, open. Move over the pieces to play with them. Press Escape to close it.', note: 'Leave a note', hint: 'Send me a postcard', past: '{who} was at {place}' },
-    ja: { shut: 'ラウファンを最後に見かけた場所の飛び出す絵本。Enterキーで開きます。', open: '飛び出す絵本（開いています）。中のものを動かして遊べます。Escキーで閉じます。', note: 'ひとこと残す', hint: 'ポストカードを送ってね', past: '{who}は {place} にいました' }
+    ja: { shut: 'ラウファンを最後に見かけた場所の飛び出す絵本。Enterキーで開きます。', open: '飛び出す絵本（開いています）。中のものを動かして遊べます。Escキーで閉じます。', note: 'ひとこと残す', hint: 'ポストカードを送ってね', past: '{who}は{place}にいました' }
   };
   function say(k) { return (SAY[ja() ? 'ja' : 'en'])[k]; }
 

@@ -21,11 +21,11 @@
       empty: 'No notes yet.', emptyCta: 'Leave the first one',
       error: 'The notes didn’t load.', retry: 'Try again',
       open: function (name) { return 'Note from ' + name; } },
-    ja: { see: 'すべて見る', all: 'すべてのメモ',
+    ja: { see: 'すべて見る', all: 'すべてのひとこと',
       more: function (n) { return 'ほか' + n + '枚'; },
-      label: function (n) { return 'メモをすべて見る（' + n + '枚）'; }, from: 'From', anon: '名無し', to: 'ラウファン',
-      empty: 'まだメモがありません。', emptyCta: '最初の一枚を残す',
-      error: 'メモを読み込めませんでした。', retry: 'もう一度',
+      label: function (n) { return 'ひとことをすべて見る（' + n + '枚）'; }, from: 'From', anon: '名無し', to: 'ラウファン',
+      empty: 'まだ届いていません。', emptyCta: '最初の一枚を書く',
+      error: 'ひとことを読み込めませんでした。', retry: 'もう一度',
       open: function (name) { return name + 'さんからのメモ'; } }
   };
   function lang() { return html.getAttribute('data-lang') === 'ja' ? 'ja' : 'en'; }

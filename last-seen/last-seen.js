@@ -1336,7 +1336,7 @@
       return '<a class="' + linkClass + '" href="' + escHtml(p.url) + '" target="_blank" rel="noopener">' + name + '</a>';
     }
     function phrase(names, ja) {
-      if (ja) return (standalone ? '' : '、') + names.join('と') + 'と一緒に';
+      if (ja) return '（' + names.join('と') + 'と一緒）';
       var head = standalone ? 'With ' : ' with ';
       if (names.length === 1) return head + names[0];
       if (names.length === 2) return head + names[0] + ' and ' + names[1];
@@ -1361,6 +1361,7 @@
       // floor, like people say it: 2h 40m is still "2h ago"
       var ago = diff < 3600 ? rtf.format(-Math.max(1, Math.floor(diff / 60)), 'minute')
         : diff < 86400 ? rtf.format(-Math.floor(diff / 3600), 'hour') : rtf.format(-Math.floor(diff / 86400), 'day');
+      if (lang === 'ja') ago = ago.replace(/\s+/g, '');   // 17日前, with no gap
       var place = (S.place[lang] || S.place.en).replace(/ /g, '\u00a0');
       var tpl = el.getAttribute('data-tpl-' + lang) || el.getAttribute('data-tpl-en');
       var holder = null;
