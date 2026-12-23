@@ -41,7 +41,7 @@ export async function getEntries() {
 
 /**
  * Add a new guestbook entry.
- * @param {{ name?: string, message?: string, drawData?: string|null, cardColor?: string, pattern?: string }} entry
+ * @param {{ name?: string, message?: string, drawData?: string|null, cardColor?: string, pattern?: string, stickers?: Array<object> }} entry
  * @returns {Promise<Entry|null>} the persisted entry, or null on failure
  */
 export async function addEntry(entry) {
@@ -54,6 +54,7 @@ export async function addEntry(entry) {
       pattern: entry.pattern ?? null,
       created_at: new Date().toISOString(),
     };
+    if (entry.stickers?.length) row.stickers = entry.stickers;
 
     const { data, error } = await supabase
       .from('guestbook_entries')
