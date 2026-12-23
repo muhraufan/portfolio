@@ -58,6 +58,19 @@
 
   <link rel="stylesheet" href="/css/style.css?v=51">
   <link rel="stylesheet" href="/css/pack-entry.css?v=3">
+  <link rel="stylesheet" href="/css/kal-entry.css?v=1">
+  <!-- KALEIDOSKOP 2026 ENTRY, the way back: if this page has to load again on return from the film, start it under the film's blue. -->
+  <script>
+(function () {
+  try {
+    var v = JSON.parse(sessionStorage.getItem('kal-away')); if (!v) return;
+    var n = performance.getEntriesByType('navigation')[0], h = document.documentElement;
+    if ((/^https?:\/\/2026\.muhraufan\.com\//.test(document.referrer) || (n && n.type === 'back_forward')) && !matchMedia('(prefers-reduced-motion: reduce)').matches && [1, 2, 3].indexOf(v.k) > -1) {
+      h.style.setProperty('--kal-pic', 'url(/assets/kaleidoskop/k' + v.k + '.webp)'); h.style.setProperty('--kal-turned', (+v.a + 120) + 'deg'); h.classList.add('kal-back');
+    } else sessionStorage.removeItem('kal-away');
+  } catch (e) {}
+})();
+  </script>
   <link rel="stylesheet" href="/css/logo-stack.css?v=2">
   <link rel="stylesheet" href="/css/notes.css?v=4">
   <link rel="stylesheet" href="/css/weekend.css?v=6">
@@ -369,10 +382,21 @@
 
   </main>
 
+  <!-- KALEIDOSKOP 2026 ENTRY: the way in to 2026.muhraufan.com, floating in the corner.
+       Seasonal: remove this block with css/kal-entry.css, js/kal-entry.js and assets/kaleidoskop/. -->
+  <a class="kal" data-kal href="https://2026.muhraufan.com/" aria-label="Raufan’s Kaleidoskop 2026: my year, told in cut paper">
+    <span class="kal-bob">
+      <span class="kal-glass"><img class="kal-f is-on" data-k="1" src="/assets/kaleidoskop/k1.webp" width="560" height="560" alt="" decoding="async"></span>
+      <span class="kal-tag" aria-hidden="true"><b>2026</b><i>recap</i></span>
+    </span>
+  </a>
+  <!-- KALEIDOSKOP 2026 ENTRY END -->
+
   <canvas id="confetti-canvas"></canvas>
   <script src="/js/main.js?v=37"></script>
   <script src="/js/sound.js?v=1" defer></script>
   <script src="/js/pack-entry.js?v=1" defer></script>
+  <script src="/js/kal-entry.js?v=1" defer></script>
   <script src="/js/weekend.js?v=7" defer></script>
   <script src="/js/light-menu.js?v=2" defer></script>
   <script src="/last-seen/last-seen.js?v=19" defer></script>
