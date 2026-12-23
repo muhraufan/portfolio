@@ -1,0 +1,85 @@
+/* The Kaleidoskop 2026 entry: a small paper kaleidoscope floating in the corner of the homepage,
+   the way in to 2026.muhraufan.com. Its pictures are frames of the film's own kaleidoscope and its
+   type and colours are the film's. Seasonal: to take it away, remove this file, js/kal-entry.js,
+   assets/kaleidoskop/ and the KALEIDOSKOP 2026 ENTRY block in index.html. */
+@font-face { font-family: "Londrina Solid"; src: url(/assets/fonts/londrina-solid.woff2) format("woff2"); font-display: block; }
+
+.kal {
+  --s: 108px; --rim: 3px;
+  --kal-paper: #f6ead0; --kal-ink: #262226; --kal-orange: #ee5b2b; --kal-navy: #24386b;
+  --kal-out: cubic-bezier(0.23, 1, 0.32, 1);
+  position: fixed; z-index: 40;
+  right: max(26px, env(safe-area-inset-right)); bottom: max(26px, env(safe-area-inset-bottom));
+  width: var(--s); height: var(--s); display: block; border-radius: 50%;
+  text-decoration: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none;
+  translate: var(--kal-x, 0px) var(--kal-y, 0px);          /* js/kal-entry.js keeps it in the screen's corner and clear of the footer */
+  animation: kal-in 0.7s var(--kal-out) 1.3s both;         /* one entrance, after the page has settled */
+}
+@keyframes kal-in { from { opacity: 0; transform: translateY(18px) rotate(-14deg) scale(0.86); } }
+
+/* it floats */
+.kal-bob { position: absolute; inset: 0; display: block; animation: kal-bob 5.2s ease-in-out infinite alternate; transition: scale 0.3s var(--kal-out); }
+@keyframes kal-bob { from { transform: translateY(3px) rotate(-1.4deg); } to { transform: translateY(-5px) rotate(1.4deg); } }
+
+/* the glass: it turns a sixth at a time and the pieces fall into the next pattern, as in the film */
+.kal-glass {
+  position: absolute; inset: 0; display: block; border-radius: 50%; overflow: hidden; background: var(--kal-navy);
+  box-shadow: 0 0 0 var(--rim) var(--kal-paper), 0 14px 26px -12px rgba(20, 10, 10, 0.6), 0 3px 6px rgba(20, 10, 10, 0.18);
+  rotate: 0deg; transition: rotate 0.95s cubic-bezier(0.34, 1.32, 0.5, 1); will-change: rotate;
+}
+.kal-f { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.32s ease-out 0.06s; }   /* the change happens while the glass is turning fastest */
+.kal-f.was-on { opacity: 1; z-index: 1; transition: none; }
+.kal-f.is-on { opacity: 1; z-index: 2; }
+
+/* the words: two strips of paper, like the film's title */
+.kal-tag { position: absolute; left: -16px; bottom: 4px; z-index: 3; display: grid; justify-items: start; pointer-events: none;
+  font-family: "Londrina Solid", "Arial Narrow", sans-serif; line-height: 1; letter-spacing: 0.01em; transition: opacity 0.18s, translate 0.3s var(--kal-out); }
+.kal-tag b, .kal-tag i { display: block; font-weight: 400; font-style: normal; box-shadow: 0 6px 10px -6px rgba(20, 10, 10, 0.6); transition: rotate 0.4s var(--kal-out); }
+.kal-tag b { position: relative; z-index: 1; font-size: 28px; padding: 0.02em 0.22em 0.1em; background: var(--kal-orange); color: var(--kal-paper); rotate: -5deg; }
+.kal-tag i { font-size: 20px; padding: 0.02em 0.3em 0.12em; margin: -3px 0 0 13px; background: var(--kal-paper); color: var(--kal-ink); rotate: 2.5deg; }
+
+@media (hover: hover) and (pointer: fine) {
+  .kal:hover .kal-bob { scale: 1.06; }
+  .kal:hover .kal-tag b { rotate: -8deg; }
+  .kal:hover .kal-tag i { rotate: 5deg; }
+}
+.kal:active .kal-bob { scale: 0.95; transition-duration: 0.12s; }
+.kal:focus-visible { outline: none; }
+.kal:focus-visible .kal-glass { outline: 2px solid var(--text, #17150f); outline-offset: 6px; }   /* the ring floats with the glass */
+
+/* leaving for the film */
+.kal.is-going .kal-glass { visibility: hidden; }
+.kal.is-going .kal-tag { opacity: 0; translate: 0 10px; }
+.kal.is-going .kal-bob { animation-play-state: paused; scale: 1; transition: none; }   /* it holds still, so the glass comes home to exactly here */
+
+/* The way there: the film's dark blue opens out from the glass to the whole window, and the glass comes to the
+   middle, growing and turning. Each is laid out once where it ends; only clip-path, transform, rotate and opacity move. */
+.kal-flood { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; background: #24386b; will-change: clip-path; }
+.kal-fly { position: fixed; z-index: 2147483001; pointer-events: none; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: #f6ead0; will-change: transform; }
+.kal-fly-turn { position: absolute; inset: 2.7%; border-radius: 50%; overflow: hidden; background: #24386b; will-change: rotate; }   /* the rim is the paper left showing round it: a disc, never a shadow to redraw */
+.kal-fly-turn img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* Back from the film with this page thrown away in the meantime: the <head> puts the same blue and glass up before anything is drawn.
+   js/kal-entry.js takes over from it; if that never comes, it lifts by itself. */
+html.kal-back::before, html.kal-back::after { content: ""; position: fixed; z-index: 2147483000; pointer-events: none; animation: kal-lift 0.3s linear 5s forwards; }
+html.kal-back::before { inset: 0; background: #24386b; }
+html.kal-back::after { left: 50%; top: 50%; width: min(74vw, 74vh, 620px); aspect-ratio: 1; box-sizing: border-box; translate: -50% -50%; rotate: var(--kal-turned); border-radius: 50%;
+  border: calc(min(74vw, 74vh, 620px) * 0.027) solid #f6ead0; background: #24386b var(--kal-pic) center / 100% 100%; background-origin: padding-box; background-clip: padding-box; }
+@keyframes kal-lift { to { opacity: 0; visibility: hidden; } }
+
+body.m-photo-viewer-open .kal { visibility: hidden; }
+
+@media (max-width: 600px) {
+  .kal { --s: 84px; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); }
+  .kal-tag { left: -12px; bottom: 2px; }
+  .kal-tag b { font-size: 23px; }
+  .kal-tag i { font-size: 17px; margin-left: 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kal { animation: kal-fade 0.3s linear 1s both; }
+  @keyframes kal-fade { from { opacity: 0; } }
+  .kal-bob { animation: none; transition: none; }
+  .kal-glass, .kal-f, .kal-tag b, .kal-tag i { transition: none; }
+}
+@media print { .kal { display: none; } }
