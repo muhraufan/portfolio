@@ -235,7 +235,27 @@
   }
   function blob(x, col, a, fn) { x.globalAlpha = a; x.fillStyle = col; x.beginPath(); fn(); x.fill(); x.globalAlpha = 1; }
 
-  function person(ctx, P, pal, x, foot, s, dist, facing, alpha, rim) {
+  // P.umbrella (a palette key): an umbrella, held up in the near hand. P.umbrellaClear makes it see-through vinyl. `u` runs
+  // 0 (rolled, hanging from the hand) to 1 (up and open); drawn from the hand at (hx, hy), its shaft leaning by `tilt`.
+  function umbrella(A, P, pal, hx, hy, tilt, u, sh, fine) {
+    var up = easeInOut(clamp(u / .5, 0, 1)), op = easeOut(clamp((u - .4) / .6, 0, 1)), col = pal[P.umbrella], clear = !!P.umbrellaClear;
+    var R = 1.5 + 11.2 * op, H = 14 - 4.4 * op, yr = -13.6, ap = yr - H + 1.2, i, n = 4, rib = clear ? figMix(col, sh, .3) : figMix(col, sh, .45);
+    A.save(); A.translate(hx, hy); A.rotate(tilt * up + (1 - up) * Math.PI * .97); A.scale(.8 + .2 * up, .8 + .2 * up);   // rolled, it hangs clear of the ground
+    A.globalAlpha = 1; stroke(A, [0, 2.6, 0, ap + .4], .6, figMix('#8b8f94', sh, .25)); stroke(A, [0, ap + .4, 0, ap - 1.5], .5, rib);
+    A.lineWidth = .95; A.strokeStyle = figMix('#6b5442', sh, .2); A.beginPath(); A.moveTo(0, 2); A.lineTo(0, 4); A.arc(-1.1, 4, 1.1, 0, Math.PI * .95); A.stroke();     // the crook
+    var dome = function () { A.beginPath(); A.moveTo(-R, yr); A.bezierCurveTo(-R * .96, yr - H * .62, -R * .5, ap, 0, ap); A.bezierCurveTo(R * .5, ap, R * .96, yr - H * .62, R, yr);
+      for (i = 0; i < n; i++) { var a = R - 2 * R * i / n, b = R - 2 * R * (i + 1) / n; A.quadraticCurveTo((a + b) / 2, yr - 1.7 * op, b, yr); } A.closePath(); };
+    A.globalAlpha = clear ? .34 : 1; A.fillStyle = col; dome(); A.fill(); A.globalAlpha = 1;
+    A.save(); dome(); A.clip();
+    if (!clear) { blob(A, sh, .2, function () { A.moveTo(-R, yr); A.quadraticCurveTo(-R * .7, ap + 1, 0, ap); A.quadraticCurveTo(-R * .3, yr - H * .5, -R * .42, yr); A.closePath(); });
+      blob(A, sh, .12, function () { A.rect(-R, yr - 1.9, R * 2, 3); }); }
+    else blob(A, '#ffffff', .4, function () { A.moveTo(R * .3, ap + .8); A.quadraticCurveTo(R * .82, ap + 2.6, R * .86, yr - 1.6); A.lineTo(R * .66, yr - 1.8); A.quadraticCurveTo(R * .62, ap + 3.6, R * .2, ap + 1.2); A.closePath(); });
+    if (fine) { A.lineWidth = .32; A.strokeStyle = rib; A.globalAlpha = clear ? .75 : .5; [-.5, 0, .5].forEach(function (q) { A.beginPath(); A.moveTo(0, ap); A.quadraticCurveTo(R * q * 1.25, ap + H * .3, R * q, yr); A.stroke(); }); }
+    A.restore();
+    A.globalAlpha = clear ? .85 : .35; A.lineWidth = clear ? .42 : .3; A.strokeStyle = clear ? figMix(col, '#ffffff', .4) : rib; dome(); A.stroke(); A.globalAlpha = 1;
+    A.restore();
+  }
+  function person(ctx, P, pal, x, foot, s, dist, facing, alpha, rim, umb) {
     alpha = alpha == null ? 1 : alpha;
     if (alpha <= .01) return;
     var m = ctx.getTransform(), k = Math.hypot(m.a, m.b), ks = k * s, flip = facing === 'left' ? -1 : 1;
@@ -252,7 +272,8 @@
       ctx.restore();
     }
     // the sprite: foot point lands on whole device pixels plus its own fraction, so the grain stays crisp
-    var ox = Math.ceil(14 * ks) + 4, oy = Math.ceil(51 * ks) + 4, w = ox * 2, h = oy + Math.ceil(3 * ks) + 4;
+    var brolly = P.umbrella ? (umb == null ? 1 : umb) : 0, raise = easeInOut(clamp(brolly / .5, 0, 1));
+    var ox = Math.ceil((P.umbrella ? 19 : 14) * ks) + 4, oy = Math.ceil((P.umbrella ? 64 : 51) * ks) + 4, w = ox * 2, h = oy + Math.ceil(3 * ks) + 4;
     figFit(FIG.a, w, h); figFit(FIG.b, w, h);
     var A = FIG.a.getContext('2d'), fx0 = Math.floor(X), fy0 = Math.floor(Y);
     A.setTransform(1, 0, 0, 1, 0, 0); A.globalCompositeOperation = 'source-over'; A.globalAlpha = 1; A.clearRect(0, 0, w, h);
@@ -320,6 +341,7 @@
         return [sx, sy, ex, ey, hx2, hy2];
       };
       var near = arm(-amp * (holds ? .32 : 1) * sw + (walking ? .04 : .05), holds ? .04 : .14 + Math.max(0, -amp * sw) * .9);
+      if (P.umbrella) { var hold = [.3, top + 1.7, 2.1, top + 7.4, 5.1, top + 3.2 + (walking ? Math.sin(4 * Math.PI * cA) * .18 : 0)]; near = near.map(function (v, i) { return v + (hold[i] - v) * raise; }); }   // the hand up in front of the chest
       var far = arm(amp * sw + .02, .14 + Math.max(0, amp * sw) * .9);
       A.save(); A.translate(0, hipY); A.rotate(lean); A.translate(0, -hipY);      // the upper body leans into the walk, from the hip
       // far arm, behind everything
@@ -503,6 +525,7 @@
         A.restore();
       }
       if (P.hood && fine) { A.globalAlpha = .22; stroke(A, [near[2] + (near[4] - near[2]) * .8, near[3] + (near[5] - near[3]) * .8, near[4] - (near[4] - near[2]) * .02, near[5] - (near[5] - near[3]) * .02], 2.65, sh); A.globalAlpha = 1; }   // the ribbed cuff
+      if (P.umbrella) umbrella(A, P, pal, near[4] + .1, near[5] + .3, -.2, brolly, sh, fine);
       blob(A, skin, 1, function () { A.arc(near[4] + .05, near[5] + .45, 1.08, 0, Math.PI * 2); });
       A.restore();
     } else {
@@ -529,6 +552,12 @@
         }
       });
       var swf = walking ? Math.cos(2 * Math.PI * (cA - .07)) : 0;
+      var armUp = function () {                // the umbrella arm: elbow out, the hand up by the shoulder
+        var a = [4.6, topF + 1.9, 5.3 + .9 * raise, topF + 7.2 + .4 * raise, 5.5 - 1.1 * raise, topF + 12.3 - 8.9 * raise];
+        stroke(A, a, 2.5, slv); if (P.shortSleeve) stroke(A, [a[0] + (a[2] - a[0]) * .7, a[1] + (a[3] - a[1]) * .7, a[2], a[3], a[4], a[5]], 1.85, skin);
+        A.globalAlpha = .18; stroke(A, [a[0] - 1, a[1] + 1.6, a[2] - 1, a[3]], .55, sh); A.globalAlpha = 1;
+        return [a[4], a[5] + .3];
+      };
       var armF = function (side, d) {          // sleeves lie along the coat's sides; the one swinging toward us reads a touch shorter and wider
         var len = 10.4 - Math.max(0, d) * .9, sx = side * 4.6, ex = side * (5.5 + Math.max(0, d) * .25), wd = 2.5 + Math.max(0, d) * .25;
         stroke(A, [sx, topF + 1.9, ex, topF + 1.9 + len], wd, slv);
@@ -603,7 +632,7 @@
       if (P.carry === 'crossbody') { stroke(A, [-3.6, topF - .5, 1, topF + 7, 4.2, hipY - 4], .6, pal[P.carryC]);
         A.fillStyle = pal[P.carryC]; A.beginPath(); A.roundRect(2, hipY - 5.6, 5, 4.4, [.8, .8, 1.2, 1.2]); A.fill();
         blob(A, sh, .16, function () { A.rect(2, hipY - 5.6, 5, 1.5); }); }
-      var lh = armF(-1, swf * .5), rh = armF(1, P.bag ? 0 : -swf * .5);
+      var lh = armF(-1, swf * .5), rh = P.umbrella ? armUp() : armF(1, P.bag ? 0 : -swf * .5);
       if (hoodF && fine) [lh, rh].forEach(function (hd) { blob(A, sh, .24, function () { A.rect(hd[0] - 1.35, hd[1] - 2.2, 2.7, 1.3); }); });   // the ribbed cuffs
       if (P.carry === 'backpack') { A.globalAlpha = 1; stroke(A, [-3, topF - .6, -3.3, topF + 9], .95, pal[P.carryC]); stroke(A, [3, topF - .6, 3.3, topF + 9], .95, pal[P.carryC]); }
       if (P.bag) {
@@ -703,6 +732,8 @@
         A.save(); brF(); A.clip(); blob(A, sh, .28, function () { A.rect(-5, wy - .4, 10, 2.4); }); A.restore();
       }
     }
+
+    if (front && P.umbrella) { umbrella(A, P, pal, rh[0], rh[1], -.2, brolly, sh, fine); blob(A, skin, 1, function () { A.arc(rh[0], rh[1], 1.15, 0, Math.PI * 2); }); }
 
     // ---- paint passes, in device pixels over the whole sprite ----
     A.setTransform(1, 0, 0, 1, 0, 0);
@@ -1086,7 +1117,7 @@
       function runAnim(layer) {
         (S.anim || []).forEach(function (a) {
           if ((a.layer || 'front') !== layer || !a.draw) return;
-          f.save(); f.setTransform(k, 0, 0, k, 0, 0); a.draw(f, t, pal, vkey); f.restore();
+          f.save(); f.setTransform(k, 0, 0, k, 0, 0); a.draw(f, t, pal, vkey, PASS); f.restore();
         });
       }
       function rimFor(g) {
@@ -1133,7 +1164,7 @@
           if (ms < e.dur) {
             var q = easeOut(ms / e.dur);
             figs.push({ P: m.P, x: e.x + m.dx * q, foot: e.foot0 + (e.foot1 - e.foot0) * q + m.dy * q, s: (e.s0 + (e.s1 - e.s0) * q) * (1 + m.ds * q),
-              dist: ms * e.stepRate, facing: 'front', alpha: clamp(ms / e.fade, 0, 1), inside: q < .5 });
+              dist: ms * e.stepRate, facing: 'front', alpha: clamp(ms / e.fade, 0, 1), inside: q < .5, umb: clamp((ms / e.dur - .35) / .6, 0, 1) });   // an umbrella goes up on the way out
           } else if (sp < e.dur + w.pause) {
             figs.push({ P: m.P, x: e.x + m.dx, foot: e.foot1 + m.dy, s: e.s1 * (1 + m.ds), dist: 0, facing: 'stand', alpha: 1 });
           } else {
@@ -1152,7 +1183,7 @@
         crew.forEach(function (m) { figs.push({ P: m.P, x: sig.still.x + m.dx, foot: sig.emerge.foot1 + m.dy, s: sig.emerge.s1 * (1 + m.ds), dist: 0, facing: 'front', alpha: 1 }); });
       }
       figs.forEach(function (g) { g.crew = true; });
-      if (IN) figs.filter(function (g) { return g.inside; }).forEach(function (g) { person(f, g.P, pal, g.x, g.foot, g.s, g.dist, g.facing, g.alpha, rimFor(g)); });
+      if (IN) figs.filter(function (g) { return g.inside; }).forEach(function (g) { person(f, g.P, pal, g.x, g.foot, g.s, g.dist, g.facing, g.alpha, rimFor(g), g.umb); });
       // facade over the interior (a place with nothing in front of the interior skips the layer)
       if (layers.facade && !PASS) { at(1, 0); f.drawImage(layers.facade, 0, 0); }
       at(k, 0);
@@ -1186,8 +1217,9 @@
           if (PASS) { var e = Math.min(g.x - 8, W - 8 - g.x, g.crew ? (H - 3 - g.foot) * 2.2 : 99), q = e <= 0 ? 0 : e >= 30 ? 1 : e / 30; fold = q * q * (3 - 2 * q); if (fold < .02) return; }
           if (fold < 1) { f.save(); f.translate(0, g.foot); f.scale(1, fold); f.translate(0, -g.foot); }
           if (PASS) (root._figs = root._figs || []).push([g.x, g.foot, g.s]);
-          person(f, g.P, pal, g.x, g.foot, g.s, g.dist, g.facing, g.alpha, rimFor(g));
+          person(f, g.P, pal, g.x, g.foot, g.s, g.dist, g.facing, g.alpha, rimFor(g), g.umb);
           if (fold < 1) f.restore(); });
+      if (!PASS || PASS === 'air') runAnim('air');             // weather, in front of everyone
       if (HERO) X.layer('air', f, t, pal, vkey, S);
       // night glows (lamps, haze) add light on top
       if (layers.over && !PASS) { f.setTransform(1, 0, 0, 1, 0, 0); f.globalCompositeOperation = 'screen'; f.drawImage(layers.over, 0, 0); f.globalCompositeOperation = 'source-over'; }
