@@ -4,6 +4,7 @@
   var TL2 = window.TL2 = window.TL2 || {};
   var TZ = 'Asia/Tokyo';
   var REAL = [
+    { scene: 'raw-sugar-roast-2026-12-25', seenAt: '2026-12-25T13:30:00+09:00', name: { en: 'Raw Sugar Roast', ja: 'ロウ シュガー ロースト' }, area: { en: 'Kyodo, Tokyo', ja: '東京・経堂' }, with: [{ name: 'Brian' }, { name: 'Rizal' }] },
     { scene: 'onca-coffee-maebashi', seenAt: '2026-11-29T15:01:00+09:00', name: { en: 'ONCA COFFEE & ROASTERY', ja: 'オンカ コーヒー＆ロースタリー' }, area: { en: 'Kawahara, Maebashi', ja: '前橋・川原町' }, with: [{ name: 'Brian' }] },
     { scene: 'maebashi-driving-school', seenAt: '2026-11-26T13:00:00+09:00', name: { en: 'Maebashi Driving School', ja: '前橋自動車教習所' }, area: { en: 'Sekine, Maebashi', ja: '前橋・関根' }, with: [{ name: 'Brian' }] },
     { scene: 'fuglen-noborito-2026-11-25', seenAt: '2026-11-25T15:50:00+09:00', name: { en: 'Fuglen Coffee Roasters', ja: 'フグレン コーヒー ロースターズ' }, area: { en: 'Noborito, Kawasaki', ja: '川崎・登戸' }, with: [{ name: 'Rizal' }, { name: 'Brian' }, { name: 'Denny' }, { name: 'Mei' }] },

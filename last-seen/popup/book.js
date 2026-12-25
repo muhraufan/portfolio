@@ -269,9 +269,9 @@ export function createBook(host, cfg) {
         z: floats ? Z_FLOAT + (nf++ % 3) * .07 : big ? Z_BACK : Z_BACK + .06 + (ng++ % 3) * .07, amp: floats ? .5 : big ? .07 : .3, k: floats ? 34 : 58, drift: floats ? .5 + (nf % 3) * .2 : 0 });
     });
     yield;
-    function people(pass, z, foot, phi) {          // live: a clear sheet drawn by its own pass of the scene engine
+    function people(pass, z, foot, phi, shadow) {          // live: a clear sheet drawn by its own pass of the scene engine
       const m = mountManual(S, light, ppx, { pass }); m.tex = track(tex(m.canvas)); passes.push(m);
-      return addPiece({ kind: 'people', live: true, layers: [{ tex: m.tex }], r: { x0: 0, y0: 0, x1: 400, y1: 300 }, foot, z, phi, full: true, amp: .22, k: 46,
+      return addPiece({ kind: 'people', live: true, layers: [{ tex: m.tex, shadow }], r: { x0: 0, y0: 0, x1: 400, y1: 300 }, foot, z, phi, full: true, amp: .22, k: 46,
         hit: (u, v) => { const X = u * 400, Y = (1 - v) * 300; return (m.host._figs || []).some(g => Math.abs(X - g[0]) < 9 * g[2] && Y > g[1] - 46 * g[2] && Y < g[1] + 3); } });
     }
     const sheetR = { x0: 0, y0: 0, x1: 400, y1: Math.min(300, yg + 1) };
@@ -341,6 +341,7 @@ export function createBook(host, cfg) {
     if (sig.emerge) people('crew', zOf(sig.emerge.foot1), sig.emerge.foot1, PHI_FRONT).crew = true;
     const pf = pbs.length ? Math.max(...pbs.map(p => p.foot)) : 284;
     people('passers', zOf(pf), pf, PHI_FRONT);
+    if ((S.anim || []).some(a => a.layer === 'air')) people('air', zOf(pf) + .02, pf, PHI_FRONT, false).plain = true;   // weather: a clear sheet in front of everyone that throws no shadow
     pieces.slice().sort((a, b) => a.z - b.z).forEach((P, i) => { P.order = i; P.meshes.forEach(m => { if (m.renderOrder < 80) m.renderOrder = 10 + i; }); });
     pieces.forEach(P => { P.b = (1 - main.x) * HALF; });
     drawPeople(); yield;
