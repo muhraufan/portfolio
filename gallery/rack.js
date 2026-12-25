@@ -758,7 +758,7 @@
     var entry = { name: WR.name.value, message: WR.msg.value, drawData: signaturePNG(), cardColor: paperColor(), pattern: null };
     var send = DRY
       ? new Promise(function (res) { setTimeout(function () { res({ id: 'dry-' + Date.now(), name: entry.name, message: entry.message, drawData: entry.drawData, cardColor: entry.cardColor, pattern: null, createdAt: new Date().toISOString() }); }, 500); })
-      : import('/components/Guestbook/guestbookService.js?v=4').then(function (m) { return m.addEntry(entry); });
+      : import('/components/Guestbook/guestbookService.js?v=6').then(function (m) { return m.addEntry(entry); });
     send.then(function (saved) { if (saved) posted(saved); else unsent(); }, unsent);
   }
   function unsent() { WR.posting = false; ready(); say('<b>' + t().unsent + '</b>' + t().unsentMore); }
@@ -844,7 +844,7 @@
   // ---------- go ----------
   var ROWS = [];
   applyLang();
-  import('/components/Guestbook/guestbookService.js?v=4').then(function (m) { return m.getEntries(); }).then(function (rows) {
+  import('/components/Guestbook/guestbookService.js?v=6').then(function (m) { return m.getEntries(); }).then(function (rows) {
     // a name, a message, or a real signature: a stray tap in the signature box is not a postcard
     return Promise.all(rows.map(function (r) {
       if ((r.name || '').trim() || (r.message || '').trim() || (window.CardStickers && CardStickers.has(r.stickers))) return r;

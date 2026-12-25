@@ -2235,7 +2235,7 @@ export function GuestbookCard(props = {}) {
     detachDragListeners();
 
     // Fire onSent once at the start of the send animation — this is the
-    // "submit" moment. Parent can push to Supabase (or anywhere else)
+    // "submit" moment. Parent can save it (guestbookService.js)
     // from here. We snapshot the entry now so even if the user Edits
     // the card afterwards, the already-submitted payload is preserved.
     if (typeof onSent === 'function') {

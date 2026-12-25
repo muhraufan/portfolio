@@ -1,27 +1,21 @@
 // ---- Guestbook Service ----
-// Data layer for the Guestbook, backed by Supabase.
+// Data layer for the Guestbook: a small Cloudflare service of our own (postcards.muhraufan.com),
+// with the cards in a D1 database. Its code is in ~/postcards-api. The Kaleidoskop 2026 film imports
+// this file too, so keep its address and what it exports.
 //
-//   Supabase table: guestbook_entries
-//   ┌──────────────────┬──────────────┐
-//   │ column           │ type         │
-//   ├──────────────────┼──────────────┤
-//   │ id               │ uuid (auto)  │
-//   │ name             │ text         │
-//   │ message          │ text (null)  │
-//   │ signature_data   │ text (null)  │  // base64 PNG
-//   │ card_color       │ text (null)  │  // hex string, e.g. '#E8541A'
-//   │ pattern          │ text (null)  │  // pattern key
-//   │ stickers         │ jsonb (null) │  // stickers stuck on at apps.muhraufan.com
-//   │ created_at       │ timestamptz  │
-//   └──────────────────┴──────────────┘
+//   A card as the service gives it:
+//   ┌──────────────────┬──────────────────────────────────────────────┐
+//   │ id               │ number                                       │
+//   │ name             │ text                                         │
+//   │ message          │ text or null                                 │
+//   │ signature_data   │ PNG data URL or null                         │
+//   │ card_color       │ hex string, e.g. '#E8541A', or null          │
+//   │ pattern          │ pattern key or null                          │
+//   │ stickers         │ list or null: stuck on at apps.muhraufan.com │
+//   │ created_at       │ ISO time, set by the service                 │
+//   └──────────────────┴──────────────────────────────────────────────┘
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-
-const SUPABASE_URL = 'https://dbvaqcorhfqvyyvqyoql.supabase.co';
-const SUPABASE_ANON_KEY =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRidmFxY29yaGZxdnl5dnF5b3FsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU4NTE4MjEsImV4cCI6MjA5MTQyNzgyMX0.mDAK8f41sJVrnRx-h6Tqbw1RRUrEbWUIdlLThb_pSEk';
-
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const API = 'https://postcards.muhraufan.com';
 
 // Default card color for entries missing a stored color.
 export const DEFAULT_CARD_COLOR = '#E8541A'; // guestbook orange
@@ -31,12 +25,9 @@ export const DEFAULT_CARD_COLOR = '#E8541A'; // guestbook orange
  * @returns {Promise<Array<Entry>>}
  */
 export async function getEntries() {
-  const { data, error } = await supabase
-    .from('guestbook_entries')
-    .select('*')
-    .order('created_at', { ascending: false });
-  if (error) throw error;
-  return (data || []).map(rowToEntry);
+  const res = await fetch(API + '/cards');
+  if (!res.ok) throw new Error('postcards ' + res.status);
+  return (await res.json()).map(rowToEntry);
 }
 
 /**
@@ -52,17 +43,16 @@ export async function addEntry(entry) {
       signature_data: entry.drawData ?? null,
       card_color: entry.cardColor ?? DEFAULT_CARD_COLOR,
       pattern: entry.pattern ?? null,
-      created_at: new Date().toISOString(),
     };
     if (entry.stickers?.length) row.stickers = entry.stickers;
 
-    const { data, error } = await supabase
-      .from('guestbook_entries')
-      .insert(row)
-      .select()
-      .single();
-    if (error) throw error;
-    return rowToEntry(data);
+    const res = await fetch(API + '/cards', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(row),
+    });
+    if (!res.ok) throw new Error('postcards ' + res.status);
+    return rowToEntry(await res.json());
   } catch (err) {
     console.error('[Guestbook] addEntry failed:', err);
     return null;
@@ -72,7 +62,7 @@ export async function addEntry(entry) {
 // ---- Translation helpers ----
 
 /**
- * Convert a Supabase row (snake_case) into our internal Entry shape.
+ * Convert a row from the service (snake_case) into our internal Entry shape.
  * @param {object} row
  * @returns {Entry}
  */
