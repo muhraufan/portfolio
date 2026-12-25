@@ -268,7 +268,7 @@
   function boot() {
     var dataReady = (window.TL2 && TL2.stampFor) ? Promise.resolve() : loadScript('/timeline/lib/data.js?v=9');
     dataReady.then(function () {
-      return import('/components/Guestbook/guestbookService.js?v=4');
+      return import('/components/Guestbook/guestbookService.js?v=6');
     }).then(function (mod) {
       return mod.getEntries();
     }).then(function (rows) {

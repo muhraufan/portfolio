@@ -2991,15 +2991,8 @@
   </script>
 
   <script type="module">
-  // The Pain Points — vote + Supabase-backed tally.
-  // Table: pain_point_votes (id uuid default gen_random_uuid() primary key,
-  //                           pain_point text not null,
-  //                           created_at timestamptz default now())
-  import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-
-  const SUPABASE_URL = 'https://dbvaqcorhfqvyyvqyoql.supabase.co';
-  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRidmFxY29yaGZxdnl5dnF5b3FsIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU4NTE4MjEsImV4cCI6MjA5MTQyNzgyMX0.mDAK8f41sJVrnRx-h6Tqbw1RRUrEbWUIdlLThb_pSEk';
-  const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  // The Pain Points — vote + tally, kept by our own small Cloudflare service (~/postcards-api).
+  const VOTES = 'https://postcards.muhraufan.com/votes';
 
   const PAIN_POINTS = [
     {
@@ -3098,18 +3091,14 @@
   }
 
   async function fetchCounts() {
-    const { data, error } = await supabase
-      .from('pain_point_votes')
-      .select('pain_point');
-    if (error) {
+    try {
+      const res = await fetch(VOTES);
+      if (!res.ok) throw new Error('votes ' + res.status);
+      return (await res.json()).counts;
+    } catch (error) {
       console.error('[PainPoints] fetch failed', error);
       return null;
     }
-    const counts = { 'outfit-visualization': 0, 'decision-overload': 0, 'purchase-confidence': 0 };
-    data.forEach((r) => {
-      if (counts[r.pain_point] !== undefined) counts[r.pain_point]++;
-    });
-    return counts;
   }
 
   function renderCounts(counts, chosenId) {
@@ -3197,41 +3186,43 @@
     localStorage.setItem(STORAGE_VOTED, 'true');
     localStorage.setItem(STORAGE_CHOICE, id);
 
-    const { data: inserted, error } = await supabase
-      .from('pain_point_votes')
-      .insert({ pain_point: id })
-      .select()
-      .single();
-    if (error) {
+    let saved;
+    try {
+      const res = await fetch(VOTES, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pain_point: id }),
+      });
+      if (!res.ok) throw new Error('votes ' + res.status);
+      saved = await res.json();
+    } catch (error) {
       console.error('[PainPoints] insert failed', error);
       // Roll back so the user can retry on a transient failure.
       localStorage.removeItem(STORAGE_VOTED);
       localStorage.removeItem(STORAGE_CHOICE);
       return;
     }
-    if (inserted && inserted.id) {
-      localStorage.setItem(STORAGE_ROW_ID, inserted.id);
-    }
+    localStorage.setItem(STORAGE_ROW_ID, saved.id);
 
-    const counts = await fetchCounts();
-    if (!counts) return;
+    const counts = saved.counts;
     renderCounts(counts, id);
     renderResponse(counts, id);
   }
 
   // ==========================================================
   // DEV-ONLY: reset helper. Press Alt+Shift+R to clear your
-  // local vote and delete the row from Supabase, then reload.
+  // local vote and take it out of the count, then reload.
   // Remove this block before publishing to production.
   // ==========================================================
   async function devResetVote() {
     const rowId = localStorage.getItem(STORAGE_ROW_ID);
     if (rowId) {
-      const { error } = await supabase
-        .from('pain_point_votes')
-        .delete()
-        .eq('id', rowId);
-      if (error) console.warn('[PainPoints][dev-reset] supabase delete failed', error);
+      try {
+        const res = await fetch(VOTES + '/' + rowId, { method: 'DELETE' });
+        if (!res.ok) throw new Error('votes ' + res.status);
+      } catch (error) {
+        console.warn('[PainPoints][dev-reset] delete failed', error);
+      }
     }
     localStorage.removeItem(STORAGE_VOTED);
     localStorage.removeItem(STORAGE_CHOICE);

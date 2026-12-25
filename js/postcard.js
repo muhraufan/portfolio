@@ -322,7 +322,7 @@
     posting = true; showErr(false); post.disabled = true;
     var paper = persona === 'photography' ? (PRINT[tod()] || PRINT.midday).paper : pal().paper;
     var entry = { name: nameIn.value, message: msg.value, drawData: signaturePNG(), cardColor: paper, pattern: null };
-    import('/components/Guestbook/guestbookService.js?v=2').then(function (mod) { return mod.addEntry(entry); }).then(function (saved) {
+    import('/components/Guestbook/guestbookService.js?v=6').then(function (mod) { return mod.addEntry(entry); }).then(function (saved) {
       if (!saved) { fail(); return; }
       succeed(saved);
     }, fail);
