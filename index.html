@@ -65,7 +65,7 @@
   <link rel="stylesheet" href="/css/light.css?v=1">
   <link rel="stylesheet" href="/css/postcard.css?v=7">
   <link rel="stylesheet" href="/css/stamp-row.css?v=1">
-  <link rel="stylesheet" href="/last-seen/last-seen.css?v=3">
+  <link rel="stylesheet" href="/last-seen/last-seen.css?v=4">
   <link rel="stylesheet" href="/css/hero-book.css?v=7">
   <link rel="stylesheet" href="/css/peek.css?v=1">
   <link rel="stylesheet" href="/components/Stabilo/stabilo.css?v=6">
@@ -122,7 +122,7 @@
                 <div class="pc-field pc-sig" data-label="Signature"><span class="pc-flabel">Signature</span><canvas role="img" aria-label="Signature"></canvas><span class="pc-sig-hint" aria-hidden="true">Sign here</span><button type="button" class="pc-clear">Clear</button></div>
                 <label class="pc-field pc-from"><span class="pc-flabel">From</span><span class="pc-row"><input name="name" autocomplete="name" maxlength="40" placeholder="Your name" enterkeyhint="send"></span></label>
               </div>
-              <div class="pc-rule" aria-hidden="true"><span class="pc-credit">Last seen · Raw Sugar Roast · Kyodo</span></div>
+              <div class="pc-rule" aria-hidden="true"><span class="pc-credit">Last seen · A hidden place · Somewhere in Tokyo</span></div>
               <div class="pc-right">
                 <div class="pc-stamp" aria-hidden="true"><canvas></canvas></div>
                 <svg class="pc-postmark" viewBox="0 0 150 80" aria-hidden="true">
@@ -144,20 +144,23 @@
 (function () {
   var cap = document.querySelector('.ls-caption');
   if (!cap) return;
-  var seen = Date.parse('2026-12-25T13:30:00+09:00');
+  var seen = Date.parse('2026-12-26T13:00:00+09:00');
   var lang = document.documentElement.getAttribute('data-lang') === 'ja' ? 'ja' : 'en';
   var diff = Math.max(0, (Date.now() - seen) / 1000);
   var rtf = (lang === 'ja') ? new Intl.RelativeTimeFormat('ja', { numeric: 'auto' })
     : { format: function (n, u) { return Math.abs(n) + ({ minute: 'm', hour: 'h', day: 'd' })[u] + ' ago'; } };
   var ago = diff < 3600 ? rtf.format(-Math.max(1, Math.floor(diff / 60)), 'minute')
     : diff < 86400 ? rtf.format(-Math.floor(diff / 3600), 'hour') : rtf.format(-Math.floor(diff / 86400), 'day');
-  var place = (lang === 'ja' ? 'ロウ シュガー ロースト' : 'Raw Sugar Roast').replace(/ /g, '\u00a0');
+  var hidden = true;   // a hidden place: a marker-pen bar stands where the name would be, the same one LastSeen.redactHTML draws
+  var place = (lang === 'ja' ? 'ひみつの場所' : 'A hidden place').replace(/ /g, '\u00a0');
   var tpl = cap.getAttribute('data-tpl-' + lang) || cap.getAttribute('data-tpl-en');
   var pre = cap.querySelector('.ls-pre'), post = cap.querySelector('.ls-post');
   if (tpl && pre && post) {
     var parts = tpl.replace('{place}', place).split('{who}');
     pre.textContent = parts[0];
     post.textContent = parts[1] || '';
+    if (hidden) { var bar = document.createElement('span'), rest = (tpl.split('{who}')[1] || '').split('{place}'); bar.className = 'ls-redact'; bar.setAttribute('role', 'img'); bar.setAttribute('aria-label', place); bar.style.setProperty('--n', 8);
+      post.textContent = rest[0]; post.appendChild(bar); if (rest[1]) post.appendChild(document.createTextNode(rest[1])); }
   }
   var tm = cap.querySelector('time');
   if (tm) tm.textContent = ago;
@@ -388,11 +391,11 @@
   <script src="/js/kal-open.js?v=1" defer></script>
   <script src="/js/weekend.js?v=7" defer></script>
   <script src="/js/light-menu.js?v=2" defer></script>
-  <script src="/last-seen/last-seen.js?v=20" defer></script>
+  <script src="/last-seen/last-seen.js?v=21" defer></script>
   <script src="/last-seen/popup/paint.js?v=1" defer></script>
   <script src="/last-seen/popup/cover.js?v=3" defer></script>
   <script src="/last-seen/scenes/niko-and-shibuya.js?v=4" defer></script>
-  <script src="/last-seen/scenes/_kit.js?v=9" defer></script>
+  <script src="/last-seen/scenes/_kit.js?v=10" defer></script>
   <script src="/last-seen/scenes/tokyo-nihombashi-tower.js?v=1" defer></script>
   <script src="/last-seen/scenes/cinta-jawa-shibuya.js?v=2" defer></script>
   <script src="/last-seen/scenes/apple-marunouchi.js?v=4" defer></script>
@@ -412,11 +415,12 @@
   <script src="/last-seen/scenes/maebashi-driving-school.js?v=1" defer></script>
   <script src="/last-seen/scenes/onca-coffee-maebashi.js?v=1" defer></script>
   <script src="/last-seen/scenes/raw-sugar-roast-2026-12-25.js?v=1" defer></script>
-  <script src="/timeline/lib/data.js?v=24" defer></script>
+  <script src="/last-seen/scenes/hidden-2026-12-26.js?v=1" defer></script>
+  <script src="/timeline/lib/data.js?v=25" defer></script>
   <script src="/js/stamp-row.js?v=7" defer></script>
-  <script src="/last-seen/street-life.js?v=17" defer></script>
+  <script src="/last-seen/street-life.js?v=18" defer></script>
   <script src="/js/postcard.js?v=16" defer></script>
-  <script src="/js/hero-book.js?v=10" defer></script>
+  <script src="/js/hero-book.js?v=11" defer></script>
   <script src="/js/card-stickers.js?v=2" defer></script>
   <script src="/js/notes-deck.js?v=17" defer></script>
   <script src="/js/peek.js?v=2" defer></script>

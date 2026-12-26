@@ -29,6 +29,7 @@
     'apple-omotesando': { post: { x: 100, foot: 271 }, crow: { x: 290, foot: 252 }, win: { x: 23, y: 66, w: 11, h: 13 }, birdsY: 8 },   // left of the tactile strip: he walks off to the right; the stone neighbour's window at night
     'yomiuriland': { crow: { x: 236, foot: 262 }, birdsY: 14 },   // the park's plaza: no post box (no street); the scene's own drinks machine by the stall
     'raw-sugar-roast': { post: { x: 96, foot: 272 }, crow: { x: 300, foot: 266 }, vend: { x: 12 }, win: { x: 20, y: 132, w: 7, h: 6 }, birdsY: 30 },   // left of the doors, clear of the rubber plant: he walks off to the right; the drinks machine down the street past the corner; the orange block's window at night
+    'hidden-2026-12-26': { post: { x: 112, foot: 273 }, crow: { x: 38, foot: 223 }, win: { x: 376, y: 176, w: 13, h: 12 }, birdsY: 30 },   // on the kerb in front of the wall: he walks off to the right; the morning crow sits on the net boxes that are there to keep it off; the far house's window at night
     'raw-sugar-roast-2026-12-25': { post: { x: 96, foot: 272 }, crow: { x: 300, foot: 268 }, vend: { x: 12 }, win: { x: 20, y: 132, w: 7, h: 6 }, birdsY: -40 },   // as in November; no golden flock in the rain
     'naruto-coffee': { post: { x: 112, foot: 272 }, crow: { x: 300, foot: 270 }, win: { x: 338, y: 9, w: 6, h: 4 }, birdsY: 30 },   // on the kerb right of the bench, clear of the grate; a far flat's window at night
     'nadoya-no-katte-2026-11-06': { post: { x: 52, foot: 272 }, vend: { x: 298 } },   // the same garden as the Oct 2 visit

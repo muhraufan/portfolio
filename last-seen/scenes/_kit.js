@@ -190,7 +190,7 @@
     for (var si = 0; si < L.length; si++) if (L[si].fill === 'sky' && L[si].t === 'rect') { var S0 = L[si];
       L.splice(si + 1, 0, r(S0.x, S0.y + S0.h * .35, S0.w, S0.h * .65, null, { shade: grain('skyGlow', .36, 'down', 1.6) })); break; }
     LS.scene({
-      id: id, seenAt: spec.seenAt, place: spec.place, name: spec.name, area: spec.area, alt: spec.alt,
+      id: id, hidden: !!spec.hidden, seenAt: spec.seenAt, place: spec.place, name: spec.name, area: spec.area, alt: spec.alt,
       caption: { en: 'Last seen at {place}', ja: '最後に見かけたのは {place}' },
       size: [400, 300], seed: spec.seed, mask: { inset: 6, round: 5, feather: 2.4, tear: .45, seed: spec.seed % 13 },
       periods: [['morning', '05:00'], ['midday', '11:00'], ['golden', '15:30'], ['night', '18:00']],
