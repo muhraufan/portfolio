@@ -31,3 +31,14 @@
   background-image: linear-gradient(var(--line), var(--line)), linear-gradient(var(--line), var(--line)), linear-gradient(var(--line), var(--line));
   background-size: 1px 64%, 38% 1px, 30% 1px; background-position: 56% 50%, 92% 66%, 88% 80%; background-repeat: no-repeat; }
 .ls-mail::after { content: ''; position: absolute; right: 7%; top: 10%; width: 14%; height: 26%; background: #c4402e; opacity: .85; border-radius: 1px; }
+
+/* A hidden place's name: a marker-pen bar where the word would be (LastSeen.redactHTML). */
+.ls-redact { position: relative; display: inline-block; vertical-align: baseline; width: calc(var(--n, 8) * .62em); height: 1.05em; margin: 0 .1em; translate: 0 .16em; rotate: -1.2deg; cursor: help; outline: none; -webkit-tap-highlight-color: transparent; }
+.ls-redact::before { content: ''; position: absolute; inset: 0; background: currentColor; opacity: .9; clip-path: polygon(0 12%, 3% 2%, 38% 6%, 71% 0, 97% 5%, 100% 18%, 99% 84%, 96% 98%, 62% 94%, 30% 100%, 4% 95%, 0 86%); }   /* a slightly ragged edge, like a pen drawn across twice */
+.ls-redact::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 8px); translate: -50% 4px; rotate: 1.2deg; padding: 5px 9px; border-radius: 6px; background: #fbf8f1; color: #2a2418; font-size: 11px; font-weight: 400; line-height: 1.4; letter-spacing: .3px; text-transform: none; white-space: nowrap; pointer-events: none; opacity: 0; z-index: 5;
+  box-shadow: 0 0 0 .5px rgba(42, 36, 24, .3), 0 3px 8px rgba(42, 36, 24, .14); transition: opacity 140ms ease-out, translate 200ms cubic-bezier(0.2, 0, 0, 1); }
+.ls-redact:is(:hover, :focus-visible) { animation: ls-redact-shh 420ms cubic-bezier(0.2, 0, 0, 1); }
+.ls-redact:is(:hover, :focus-visible)::after { opacity: 1; translate: -50% 0; }
+@keyframes ls-redact-shh { 0% { rotate: -1.2deg; } 25% { rotate: -3.4deg; } 55% { rotate: .6deg; } 100% { rotate: -1.2deg; } }
+[data-theme="dark"] .ls-redact::after { background: #2b2925; color: #e9e5dd; box-shadow: 0 0 0 .5px rgba(255, 255, 255, .25), 0 4px 10px rgba(0, 0, 0, .55); }
+@media (prefers-reduced-motion: reduce) { .ls-redact:is(:hover, :focus-visible) { animation: none; } .ls-redact::after { transition: opacity 120ms linear; } }

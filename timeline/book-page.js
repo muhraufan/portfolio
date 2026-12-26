@@ -83,7 +83,7 @@
     try { if (p.with && window.LastSeen && LastSeen.withHTML) w = LastSeen.withHTML(p.with, lang, 't3-with-a'); } catch (e) {}
     info.innerHTML = '<p class="tb-date">' + (ja() ? TL2.fullDate(p.at.y, p.at.m, p.at.d) + '（' + WD.ja[wd(p.at)] + '）' : WD.en[wd(p.at)] + ', ' + TL2.fullDate(p.at.y, p.at.m, p.at.d)) +
       '<span class="tb-page">' + (P.length - cur) + ' / ' + P.length + '</span></p>' +
-      '<h2 class="tb-name">' + esc(TL2.s(p.name)) + (w ? '<span class="tb-with">' + w + '</span>' : '') + '</h2><p class="tb-area">' + esc(TL2.s(p.area)) + '</p>';
+      '<h2 class="tb-name">' + (p.hidden && window.LastSeen && LastSeen.redactHTML ? LastSeen.redactHTML(lang, p.i * 3 + 1) : esc(TL2.s(p.name))) + (w ? '<span class="tb-with">' + w + '</span>' : '') + '</h2><p class="tb-area">' + esc(TL2.s(p.area)) + '</p>';
     prevB.setAttribute('aria-label', ja() ? '新しい場所へ' : 'Newer place'); nextB.setAttribute('aria-label', ja() ? '前の場所へ' : 'Earlier place');
   }
   // the closed cover, there from the first paint, laid where the 3D cover will be (the same as on the homepage)

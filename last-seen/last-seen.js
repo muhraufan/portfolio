@@ -388,6 +388,7 @@
       if (hood || (!skirt && hem < hipY - 1)) {   // hip-length (a hoodie, or a short top with long < -3.2): the trousers show from the top of the thigh
         A.fillStyle = legs; A.beginPath(); A.roundRect(-4.3, hem - 1.2, 8.4, hipY - hem + 2.6, [0, 0, 2.2, 2.6]); A.fill();
         blob(A, sh, .2, function () { A.rect(-4.3, hem - 1.2, 2.2, hipY - hem + 2.6); });
+        if (P.under) { blob(A, pal[P.under], 1, function () { A.roundRect(-4.9 - fl * .5, hem - 1.4, 9.7 + fl, 3.5, [0, 0, 1, 1]); }); blob(A, sh, .16, function () { A.rect(-4.9 - fl * .5, hem - .2, 9.7 + fl, .7); }); }   // P.under: a longer knit showing below a short jacket
       }
       if (shorts) { A.fillStyle = shorts; A.beginPath(); A.roundRect(-4.4, hipY - 3, 8.6, 5.4, [0, 0, 2, 2.4]); A.fill(); blob(A, sh, .16, function () { A.rect(-4.4, hipY - 3, 2.2, 5.4); }); }
       A.fillStyle = coat; coatPath(); A.fill();
@@ -587,6 +588,7 @@
       if (hoodF || (!skirt && hemF < hipY - 1)) {   // hip-length: the trousers show from the top of the thigh
         A.fillStyle = legs; A.beginPath(); A.roundRect(-4.8, hemF - 1.2, 9.6, hipY - hemF + 2.2, [0, 0, 1.6, 1.6]); A.fill();
         blob(A, sh, .3, function () { A.moveTo(-.5, hipY - 1.4); A.lineTo(.5, hipY - 1.4); A.lineTo(.4, hipY + 1); A.lineTo(-.4, hipY + 1); A.closePath(); });   // the crotch seam
+        if (P.under) { blob(A, pal[P.under], 1, function () { A.roundRect(-5.5 - flF * .5, hemF - 1.4, 11 + flF, 3.5, [0, 0, 1, 1]); }); blob(A, sh, .16, function () { A.rect(-5.5 - flF * .5, hemF - .2, 11 + flF, .7); }); }
       }
       if (shorts) {                       // shorts: a block over the hips, each leg flaring a little to a mid-thigh hem, a number on one leg
         var shY = hipY + 5.6;
@@ -1381,6 +1383,13 @@
   LS.withText = function (list, lang, standalone) { var b = companyBits(list, lang, 'ls-with-a', standalone); return b ? b.text : ''; };
 
   // caption: "Last seen at <place> · N hours ago", localized with the site's lang toggle
+  /* A hidden place: the building is shown, its name is not. Wherever the name would be written there is a marker-pen bar
+     instead, a little crooked, that shivers when touched and says why. The real name is never in the page: a hidden scene's
+     own place/name fields hold only a stand-in ("a hidden place"), which is what screen readers and tooltips get. */
+  LS.redactHTML = function (lang, seed) {
+    var ja = lang === 'ja', n = 7 + ((seed || 0) % 5);
+    return '<span class="ls-redact" role="img" tabindex="0" aria-label="' + (ja ? 'ひみつの場所' : 'a hidden place') + '" data-tip="' + (ja ? 'ここはひみつ。' : 'Shh. This one stays a secret.') + '" style="--n:' + n + '"></span>';
+  };
   LS.caption = function (el, S) {
     S = S || LS.newest();
     // Optional page template: data-tpl-en / data-tpl-ja with {who} (an existing .ls-who node) and {place}.
@@ -1400,6 +1409,7 @@
       if (tpl && pre && post) {
         var parts = tpl.replace('{place}', place).split('{who}');
         pre.textContent = parts[0]; post.textContent = parts[1] || '';
+        if (S.hidden) { var cut = tpl.split('{who}'); pre.textContent = (cut[0] || '').replace('{place}', ''); post.innerHTML = (cut[1] || '').split('{place}').map(function (t) { return t.replace(/[&<>]/g, ''); }).join(LS.redactHTML(lang, S.seed)); }
         holder = post;
       } else {
         var c = S.caption[lang] || S.caption.en;

@@ -4,6 +4,7 @@
   var TL2 = window.TL2 = window.TL2 || {};
   var TZ = 'Asia/Tokyo';
   var REAL = [
+    { scene: 'hidden-2026-12-26', hidden: true, seenAt: '2026-12-26T13:00:00+09:00', name: { en: 'A hidden place', ja: 'ひみつの場所' }, area: { en: 'Somewhere in Tokyo', ja: '東京のどこか' }, with: [{ name: { en: 'his wife and son', ja: '妻と息子' } }] },
     { scene: 'raw-sugar-roast-2026-12-25', seenAt: '2026-12-25T13:30:00+09:00', name: { en: 'Raw Sugar Roast', ja: 'ロウ シュガー ロースト' }, area: { en: 'Kyodo, Tokyo', ja: '東京・経堂' }, with: [{ name: 'Brian' }, { name: 'Rizal' }] },
     { scene: 'onca-coffee-maebashi', seenAt: '2026-11-29T15:01:00+09:00', name: { en: 'ONCA COFFEE & ROASTERY', ja: 'オンカ コーヒー＆ロースタリー' }, area: { en: 'Kawahara, Maebashi', ja: '前橋・川原町' }, with: [{ name: 'Brian' }] },
     { scene: 'maebashi-driving-school', seenAt: '2026-11-26T13:00:00+09:00', name: { en: 'Maebashi Driving School', ja: '前橋自動車教習所' }, area: { en: 'Sekine, Maebashi', ja: '前橋・関根' }, with: [{ name: 'Brian' }] },
@@ -33,6 +34,8 @@
     { scene: 'nadoya-no-katte', seenAt: '2026-10-02T13:15:00+09:00', name: { en: 'nadoya no kaTte', ja: 'ナドヤノカッテ' }, area: { en: 'Yoyogi-Uehara, Tokyo', ja: '東京・代々木上原' } },
     { scene: 'et-cultural-coffeehouse', seenAt: '2026-09-12T15:17:00+09:00', name: { en: 'Et · The Cultural Coffeehouse', ja: 'Et · The Cultural Coffeehouse' }, area: { en: 'Shimokitazawa, Tokyo', ja: '東京・下北沢' } }
   ];
+  // Optional `hidden: true` on a row: the place's name is never written (give `name` a stand-in such as { en: 'A hidden place', ja: 'ひみつの場所' }
+  // and keep `area` broad); the hero and the Timeline draw a marker-pen bar where the name would be.
   // Optional `with: [{ name, url }]` on a row; `name` can be { en, ja } and `url` can be left out (no link).
   // ?withdemo=1 / ?withdemo=2 borrow a local example for niko and ... only.
   TL2.companyFor = function (sceneId) {
@@ -85,7 +88,7 @@
       var S = have(p.scene) || have(TL2.FALLBACK), next = all[i - 1], from = new Date(p.seenAt);
       var company = (p.with && p.with.length) ? p.with : TL2.companyFor(p.scene);
       return { i: i, id: p.scene + '-' + from.getTime().toString(36), place: p.scene, scene: S ? S.id : null, S: S, example: false,
-        name: p.name, area: p.area, with: company.length ? company : null,
+        name: p.name, area: p.area, with: company.length ? company : null, hidden: !!(p.hidden || (S && S.hidden)),
         from: from, to: next ? new Date(next.seenAt) : null, current: i === 0, at: TL2.ymd(from) };
     });
   };

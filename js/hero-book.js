@@ -196,8 +196,9 @@
   function pastCaption() {
     var S2 = LastSeen.byId(showing); if (!cap || !S2 || showing === S.id) return;
     var lang = ja() ? 'ja' : 'en', pre = cap.querySelector('.ls-pre'), post = cap.querySelector('.ls-post'), tm = cap.querySelector('time'); if (!pre || !post) return;
-    var parts = say('past').replace('{place}', (S2.place[lang] || S2.place.en).replace(/ /g, ' ')).split('{who}');
-    pre.textContent = parts[0]; post.textContent = parts[1] || '';
+    var parts = say('past').replace('{place}', S2.hidden ? '{place}' : (S2.place[lang] || S2.place.en).replace(/ /g, ' ')).split('{who}');
+    pre.textContent = parts[0].replace('{place}', ''); post.textContent = parts[1] || '';
+    if (S2.hidden) post.innerHTML = (parts[1] || '').split('{place}').join(LastSeen.redactHTML(lang, S2.seed));   // a hidden place: a bar where its name would be
     try { var w = LastSeen.withHTML(LastSeen.companyOf(S2), lang); if (w) post.insertAdjacentHTML('beforeend', w); } catch (e) {}
     if (tm) { tm.textContent = new Date(S2.seenAt).toLocaleDateString(lang === 'ja' ? 'ja-JP' : 'en-US', { month: lang === 'ja' ? 'numeric' : 'short', day: 'numeric', timeZone: 'Asia/Tokyo' }); tm.dateTime = S2.seenAt; }
   }
