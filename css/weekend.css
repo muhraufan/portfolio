@@ -148,14 +148,17 @@
 /* The nudge: the course's blue hand, an arrow drawn up to the title. */
 .twp-hint {
   display: flex; align-items: flex-start; gap: 4px; margin: -4px 0 0 56px;
-  font-family: "Gabarito", "Plus Jakarta Sans", system-ui, sans-serif;
-  font-size: 14px; font-weight: 600; line-height: 1; color: var(--twp-b);
+  /* the site's handwriting, as in "Send me a postcard" (hero-book.css) and "Then I got hooked" (building.css): keep the three alike */
+  font-family: "Bradley Hand", "Segoe Print", "Apple Chancery", "Noto Sans JP", cursive;
+  font-size: 17px; font-weight: 400; line-height: 1.2; letter-spacing: 0; color: var(--ink, #111); opacity: .72;
   transform: rotate(-3deg); transform-origin: left top;
   transition: opacity 160ms ease, transform 200ms var(--twp-ease), filter 160ms ease;
 }
-.twp-hint > span { padding-top: 17px; white-space: nowrap; }
+.twp-hint > span { padding-top: 13px; white-space: nowrap; }
+.twp-hint .lang-stack > .lang-layer { font-family: inherit; letter-spacing: 0; }
+html[data-lang="ja"] .twp-hint { font-size: 14px; line-height: 1.5; }
 .twp-hint-arrow { width: 30px; height: 27px; flex: 0 0 auto; overflow: visible; }
-.twp-hint-arrow path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.twp-hint-arrow path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .twp.is-armed .twp-draw { stroke-dasharray: 1; stroke-dashoffset: 1; }
 .twp.is-armed .twp-hint > span { opacity: 0; transform: translateY(3px); }
 .twp.is-seen .twp-draw { stroke-dashoffset: 0; transition: stroke-dashoffset 520ms cubic-bezier(0.65, 0.05, 0.36, 1) 700ms; }

@@ -19,7 +19,7 @@
 .bld-days-wrap { position: relative; }
 .bld.has-hint .m-experiment-label { margin-bottom: 42px; }
 .bld-hint { position: absolute; right: calc(100% - var(--at) - 7px); bottom: calc(100% + 5px); display: flex; align-items: flex-start; gap: 6px; margin: 0; white-space: nowrap;
-  font-family: 'Bradley Hand', 'Segoe Print', 'Apple Chancery', 'Noto Sans JP', cursive; font-size: 17px; line-height: 1.2; letter-spacing: 0; color: var(--ink, #111); }
+  font-family: 'Bradley Hand', 'Segoe Print', 'Apple Chancery', 'Noto Sans JP', cursive; font-size: 17px; line-height: 1.2; letter-spacing: 0; color: var(--ink, #111); opacity: .72; }
 .bld-hint[hidden] { display: none; }
 .bld-hint > span { transform: rotate(-2deg); transform-origin: right center; }
 .bld-hint svg { width: 32px; height: 28px; flex: 0 0 auto; margin-top: 4px; overflow: visible; }
