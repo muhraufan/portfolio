@@ -3,6 +3,8 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [ main ]
+  schedule:
+    - cron: '20 15 * * *'   # 00:20 in Tokyo: refreshes the Building section's GitHub days
 
 permissions:
   contents: read
@@ -23,6 +25,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      # If GitHub doesn't answer, the copy in the repo is used.
+      - name: Refresh the GitHub days
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/github-days.mjs
       - name: Setup Pages
         uses: actions/configure-pages@v4
       - name: Upload artifact
