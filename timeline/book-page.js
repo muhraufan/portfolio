@@ -166,7 +166,8 @@
       rail.innerHTML = CAL.map(function (c) { return '<i class="tb-tk' + (c.k >= 0 ? ' is-day' : '') + (c.first ? ' is-m' : '') + '"></i>'; }).join('') + MS.map(function (M) { return '<span class="tb-rail-m">' + (ja() ? M.m + '月' : TL2.mon(M.m)) + '</span>'; }).join('');
       els = [].slice.call(rail.querySelectorAll('.tb-tk')); labs = [].slice.call(rail.querySelectorAll('.tb-rail-m'));
       CAL.forEach(function (c, i) { els[i].style.left = c.x + 'px'; });
-      MS.forEach(function (M, k) { var first = null; CAL.forEach(function (c) { if (!first && c.y === M.y && c.m === M.m) first = c; }); labs[k].style.left = (first ? first.x : 0) + 'px'; labs[k].hidden = !first; });   // a month's name sits under its newest day, where reading left to right meets it
+      var clear = 0; MS.forEach(function (M, k) { var first = null; CAL.forEach(function (c) { if (!first && c.y === M.y && c.m === M.m) first = c; }); labs[k].hidden = !first; if (!first) return;
+        var lx = Math.max(first.x, clear); labs[k].style.left = lx + 'px'; clear = lx + labs[k].offsetWidth + 10; });   // a month's name sits under its newest day, where reading left to right meets it. A month only a day or two old leaves no room for the next name, so that one moves along
       rail.appendChild(cap); paint();
     }
     var wake = 0, wakeV = 0, fx = 0, fxV = 0, cx = 0, cxV = 0, px = null, snap = -1, down = false, raf = 0, last = 0, lastTick = 0, lastX = 0, lastT = 0;

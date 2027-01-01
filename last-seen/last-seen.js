@@ -365,6 +365,10 @@
         A.fillStyle = pal[P.carryC]; A.beginPath(); A.roundRect(-8.4, top + 1.2, 5, 10.2, [2, 1.2, 1.4, 1.6]); A.fill();
         blob(A, sh, .2, function () { A.rect(-8.4, top + 7.8, 5, 3.6); });
       }
+      // P.wind: a strong wind in the face of someone walking right: the jacket's tail lifts behind, longer hair streams back
+      var wv = P.wind && flip > 0 ? P.wind : 0, flap = wv ? Math.sin(2 * Math.PI * cA * 2) : 0;
+      if (wv) blob(A, coat, 1, function () { A.moveTo(-4.2, hem - 8.5); A.quadraticCurveTo(-6.4 * wv, hem - 4, -9.2 * wv, hem - 3.6 + flap * .8); A.quadraticCurveTo(-7.4, hem - 1.2 + flap * .4, -4.6, hem - .2); A.closePath(); });
+      if (wv) blob(A, sh, .2, function () { A.moveTo(-4.2, hem - 6); A.quadraticCurveTo(-6, hem - 3, -8.4 * wv, hem - 3.2 + flap * .8); A.quadraticCurveTo(-7, hem - 1.2 + flap * .4, -4.6, hem - .2); A.closePath(); });
       var coatPath = function () {
         A.beginPath(); A.moveTo(-3.9, top + 1.3);
         A.quadraticCurveTo(-4.1, top - .7, -1.4, top - .8); A.lineTo(1.9, top - .8);
@@ -441,6 +445,8 @@
       A.save(); A.beginPath(); A.moveTo(hc[0] + 3.4, hc[1] - 6); A.lineTo(hc[0] + 1.9, hc[1] - 2.2); A.lineTo(hc[0] - .3, hc[1] + .4); A.lineTo(hc[0] - 1, hc[1] + 6); A.lineTo(hc[0] - 8, hc[1] + 6); A.lineTo(hc[0] - 8, hc[1] - 6); A.closePath(); A.clip();
       A.fillStyle = hair; A.beginPath(); A.arc(hc[0] - .15, hc[1] - .25, 3.95, 0, Math.PI * 2); A.fill();       // hair over the top and back; the face stays bare
       A.beginPath(); A.roundRect(hc[0] - 4, hc[1], 3.6, P.longHair ? top - hc[1] + 3.5 : 2.9, [0, 0, 1.2, 1.6]); A.fill(); A.restore();   // the nape (or longer hair, over the collar)
+      if (wv && P.hairDown) { A.fillStyle = hair; [[-.6, 0, 10.6], [1.5, 1.6, 9], [3, 2.9, 6.6]].forEach(function (q, n) { var ey = hc[1] + q[1] + Math.sin(2 * Math.PI * (cA * 2 + n * .22)) * .9;   // three locks, each a beat behind the last
+        A.beginPath(); A.moveTo(hc[0] - 2, hc[1] + q[0] - 1.3); A.quadraticCurveTo(hc[0] - 5.6, hc[1] + q[0] - 1.6, hc[0] - q[2] * wv, ey); A.quadraticCurveTo(hc[0] - 5.4, hc[1] + q[0] + 1.5, hc[0] - 1.6, hc[1] + q[0] + 1.5); A.closePath(); A.fill(); }); }
       var headClip = function () { A.beginPath(); A.arc(hc[0], hc[1], 3.7, 0, Math.PI * 2); A.moveTo(hc[0] + 3.8, hc[1] - .25); A.arc(hc[0] - .15, hc[1] - .25, 3.95, 0, Math.PI * 2); };
       if (P.headband) { A.save(); headClip(); A.clip(); blob(A, pal[P.headband], 1, function () { A.moveTo(hc[0] - 5, hc[1] - 3.3); A.lineTo(hc[0] + 5, hc[1] - 3.9); A.lineTo(hc[0] + 5, hc[1] - 2.5); A.lineTo(hc[0] - 5, hc[1] - 1.7); A.closePath(); }); A.restore(); }   // a sports headband over the hair
       if (P.hijab) {                      // a hijab: over the head and the back, draped to the shoulders; the face stays open
@@ -598,6 +604,7 @@
         if (fine) blob(A, sh, .24, function () { A.moveTo(-.3, hipY - .4); A.lineTo(.3, hipY - .4); A.lineTo(.5, shY); A.lineTo(-.5, shY); A.closePath(); });   // between the legs
         if (P.shortsNum && fine) { A.fillStyle = pal[P.shortsNumC || P.shortsHem || P.legs]; A.font = '700 2.7px system-ui, sans-serif'; A.textAlign = 'center'; A.textBaseline = 'alphabetic'; A.fillText(String(P.shortsNum), 3, shY - 1.6); }
       }
+      if (P.wind) blob(A, coat, 1, function () { A.moveTo(-5.4, hemF - 9); A.quadraticCurveTo(-7.2, hemF - 4.6, -9.4 * P.wind, hemF - 3.4); A.quadraticCurveTo(-8, hemF - .8, -5.2, hemF); A.closePath(); });   // the jacket's hem, lifted by the wind
       A.fillStyle = coat; coatF(); A.fill();
       A.save(); coatF(); A.clip();
       if (P.pin) for (var px1 = -6.6; px1 < 7; px1 += P.pinGap || 2.2) blob(A, pal[P.pin], 1, function () { A.rect(px1, topF - 1, P.pinW || .32, hemF - topF + 2); });
@@ -646,16 +653,16 @@
         A.restore();
       }
       [lh, rh].forEach(function (hd) { blob(A, skin, 1, function () { A.arc(hd[0], hd[1], 1.08, 0, Math.PI * 2); }); });
-      var hf = [0, topF - 5.2];
+      var hf = [0, topF - 5.2], wf = P.wind ? P.wind * (2.1 + (walking ? Math.sin(4 * Math.PI * cA) * .35 : 0)) : 0;
       // P.hairDown: shoulder-length hair worn down, one filled mass: the crown flows into side lengths that overlap the face's
       // edges and hide the ears, widen a touch to the shoulders and flick out at the ends; a darker underlayer fills behind the jaw
       var downPath = function () { var Y = hf[1];
         A.beginPath(); A.moveTo(0, Y - 4.45);
-        A.bezierCurveTo(-2.6, Y - 4.45, -4.25, Y - 3.2, -4.25, Y - .6); A.bezierCurveTo(-4.25, Y + 1.8, -4.45, Y + 3.7, -4.95, Y + 5.45);
-        A.quadraticCurveTo(-4.2, Y + 5.75, -3.45, Y + 5.15); A.bezierCurveTo(-3.05, Y + 3.8, -3.1, Y + 1.2, -3.2, Y - .6);
+        A.bezierCurveTo(-2.6, Y - 4.45, -4.25, Y - 3.2, -4.25, Y - .6); A.bezierCurveTo(-4.25 - wf * .2, Y + 1.8 - wf * .2, -4.45 - wf * .9, Y + 3.7 - wf * .5, -4.95 - wf * 1.9, Y + 5.45 - wf * 1.1);
+        A.quadraticCurveTo(-4.2 - wf * 1.2, Y + 5.75 - wf * .3, -3.45 - wf * .5, Y + 5.15); A.bezierCurveTo(-3.05, Y + 3.8, -3.1, Y + 1.2, -3.2, Y - .6);
         A.bezierCurveTo(-3.05, Y - 2.05, -1.6, Y - 2.5, 0, Y - 2.35);
-        A.bezierCurveTo(1.6, Y - 2.5, 3.05, Y - 2.05, 3.2, Y - .6); A.bezierCurveTo(3.1, Y + 1.2, 3.05, Y + 3.8, 3.45, Y + 5.15);
-        A.quadraticCurveTo(4.2, Y + 5.75, 4.95, Y + 5.45); A.bezierCurveTo(4.45, Y + 3.7, 4.25, Y + 1.8, 4.25, Y - .6);
+        A.bezierCurveTo(1.6, Y - 2.5, 3.05, Y - 2.05, 3.2, Y - .6); A.bezierCurveTo(3.1, Y + 1.2, 3.05 - wf * .2, Y + 3.8, 3.45 - wf * .9, Y + 5.15);
+        A.quadraticCurveTo(4.2 - wf * .8, Y + 5.75, 4.95 - wf * .7, Y + 5.45); A.bezierCurveTo(4.45 - wf * .2, Y + 3.7, 4.25, Y + 1.8, 4.25, Y - .6);
         A.bezierCurveTo(4.25, Y - 3.2, 2.6, Y - 4.45, 0, Y - 4.45); A.closePath(); };
       if (P.hairDown) { A.fillStyle = hair; A.beginPath(); A.roundRect(-4, hf[1] - 1, 2.75, 5.5, [0, 0, 0, 1.2]); A.roundRect(1.25, hf[1] - 1, 2.75, 5.5, [0, 0, 1.2, 0]); A.fill();
         blob(A, sh, .28, function () { A.rect(-4, hf[1] - 1, 2.75, 5.5); A.rect(1.25, hf[1] - 1, 2.75, 5.5); }); }   // the hair behind, filling in beside the jaw
