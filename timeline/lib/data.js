@@ -4,6 +4,7 @@
   var TL2 = window.TL2 = window.TL2 || {};
   var TZ = 'Asia/Tokyo';
   var REAL = [
+    { scene: 'verve-coffee-yoyogi-park', seenAt: '2027-01-01T13:53:00+09:00', name: { en: 'Verve Coffee Roasters', ja: 'ヴァーヴ コーヒー ロースターズ' }, area: { en: 'Yoyogi, Tokyo', ja: '東京・代々木' } },
     { scene: 'hidden-2026-12-26', hidden: true, seenAt: '2026-12-26T13:00:00+09:00', name: { en: 'A hidden place', ja: 'ひみつの場所' }, area: { en: 'Somewhere in Tokyo', ja: '東京のどこか' }, with: [{ name: { en: 'his wife and son', ja: '妻と息子' } }] },
     { scene: 'raw-sugar-roast-2026-12-25', seenAt: '2026-12-25T13:30:00+09:00', name: { en: 'Raw Sugar Roast', ja: 'ロウ シュガー ロースト' }, area: { en: 'Kyodo, Tokyo', ja: '東京・経堂' }, with: [{ name: 'Brian' }, { name: 'Rizal' }] },
     { scene: 'onca-coffee-maebashi', seenAt: '2026-11-29T15:01:00+09:00', name: { en: 'ONCA COFFEE & ROASTERY', ja: 'オンカ コーヒー＆ロースタリー' }, area: { en: 'Kawahara, Maebashi', ja: '前橋・川原町' }, with: [{ name: 'Brian' }] },
