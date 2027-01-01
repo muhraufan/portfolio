@@ -1,4 +1,4 @@
-name: Deploy to GitHub Pages
+name: Publish the site
 
 on:
   push:
@@ -40,3 +40,26 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  # The same site on Cloudflare (host/). Needs the secret CLOUDFLARE_API_TOKEN in this repo's settings.
+  # When the GitHub copy is switched off, the job above goes and this one stays.
+  cloudflare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Refresh the GitHub days
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/github-days.mjs
+      - name: Build
+        run: node scripts/build.mjs
+      - name: Put it online
+        working-directory: host
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 090bc07919a3ad34393d23e4db53d1a3
+        run: npx -y wrangler@4.164.0 deploy
