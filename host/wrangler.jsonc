@@ -1,0 +1,19 @@
+// Where muhraufan.com is served from: a small Cloudflare Worker with the built site (../dist) as its files.
+//   Build:            node scripts/build.mjs
+//   Put it online:    cd host && npx -y wrangler@4.164.0 deploy
+//   A push to main does both by itself (.github/workflows/deploy.yml).
+{
+  "name": "muhraufan-com",
+  "main": "worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": { "directory": "../dist", "binding": "SITE", "html_handling": "none", "not_found_handling": "none", "run_worker_first": true },
+  "workers_dev": false,
+  "preview_urls": false,
+  // muhraufan.com and www keep their DNS records (GitHub's, as a way back) with Cloudflare's proxy on, and these routes answer before
+  // GitHub is ever asked. Way back: turn the proxy off on those records. next.muhraufan.com is the test address.
+  "routes": [
+    { "pattern": "muhraufan.com/*", "zone_name": "muhraufan.com" },
+    { "pattern": "www.muhraufan.com/*", "zone_name": "muhraufan.com" },
+    { "pattern": "next.muhraufan.com", "custom_domain": true }
+  ]
+}

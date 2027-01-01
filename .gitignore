@@ -23,3 +23,5 @@ id_dsa
 
 # Photography source files stay local; publish optimized derivatives instead
 assets/photography/portfolio/*/
+dist/
+.wrangler/
