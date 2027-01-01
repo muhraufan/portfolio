@@ -3,10 +3,11 @@
    pack, so they are loaded from there, and only when a card on the page has some.
    mark(list) gives the empty layer to put inside a card back; fill(root) draws every layer under root. */
 (function () {
-  var SRC = /^(localhost|127\.0\.0\.1)$/.test(location.hostname)
-    ? 'http://localhost:4340/site/postcard-stickers.js'
-    : 'https://apps.muhraufan.com/postcard-stickers.js';
-  var ready = null;
+  var HOME = /^(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+)$/.test(location.hostname);
+  var SRC = HOME ? 'http://' + location.hostname + ':4340/site/postcard-stickers.js' : 'https://apps.muhraufan.com/postcard-stickers.js';
+  // Postage stamps (from the stamp desk that follows the sticker pack) are drawn by a second file, loaded only for a card that has some
+  var STAMPS = HOME ? 'http://' + location.hostname + ':4340/packet/postcard-stamps.js' : 'https://apps.muhraufan.com/postcard-stamps.js';
+  var ready = {};
   // The Kaleidoskop 2026 stamp: the pattern a visitor turned, cut round and perforated. It carries its own small picture, so nothing is loaded for it.
   var JPG = /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]{200,80000}$/;
   var PERF = (function () { var n = 24, d; function at(k) { var a = k / n * Math.PI * 2; return (50 + Math.cos(a) * 48.5).toFixed(2) + ' ' + (50 + Math.sin(a) * 48.5).toFixed(2); } d = 'M' + at(0); for (var k = 0; k < n; k++) d += 'A4.1 4.1 0 0 0 ' + at(k + 0.62) + 'A48.5 48.5 0 0 1 ' + at(k + 1); return d + 'z'; })();
@@ -19,16 +20,16 @@
   }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   function list(v) { return Array.isArray(v) ? v.filter(function (d) { return d && typeof d === 'object'; }).slice(0, 30) : []; }
-  function load() {
-    if (!ready) ready = new Promise(function (res) {
+  function load(src, name) {
+    return ready[src] || (ready[src] = new Promise(function (res) {
       var s = document.createElement('script');
-      s.src = SRC; s.async = true;
-      s.onload = function () { res(window.ART || null); };
+      s.src = src; s.async = true;
+      s.onload = function () { res(window[name] || null); };
       s.onerror = function () { res(null); };
       document.head.appendChild(s);
-    });
-    return ready;
+    }));
   }
+  function isStamp(d) { return d.k === 'stamp' || d.k === 'press' || (d.k === 'hanko' && Array.isArray(d.holes)); }   // holes: where a stamp lay under the name seal
   window.CardStickers = {
     has: function (v) { return list(v).length > 0; },
     // a sticker put where the stamp goes takes the stamp's place
@@ -46,13 +47,15 @@
         return rest.length > 0;
       });
       if (!els.length) return;
-      load().then(function (art) {
-        if (!art) return;
-        [].forEach.call(els, function (el) {
-          if (!el.isConnected || !el.hasAttribute('data-stk')) return;
-          try { el.innerHTML += art.onCard(JSON.parse(el.getAttribute('data-stk'))); } catch (e) {}
-          el.removeAttribute('data-stk');
-        });
+      [].forEach.call(els, function (el) {
+        var all; try { all = JSON.parse(el.getAttribute('data-stk')); } catch (e) { return; }
+        el.removeAttribute('data-stk');
+        var stamps = all.some(isStamp), old = all.some(function (d) { return d.k !== 'stamp' && d.k !== 'press'; }) || all.some(function (d) { return Array.isArray(d.on); });   // the seal's prints are drawn by the older file
+        Promise.all([old ? load(SRC, 'ART') : null, stamps ? load(STAMPS, 'CardStamps') : null]).then(function (got) {
+          if (!el.isConnected) return;
+          if (got[1]) return got[1].fill(el, all, got[0]);
+          if (got[0]) el.insertAdjacentHTML('beforeend', got[0].onCard(all));
+        }).catch(function () {});
       });
     }
   };
