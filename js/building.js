@@ -27,11 +27,13 @@
     point(el && el.parentNode === grid && el.dataset.i ? el : null);
   }
 
-  // The note points at the first busy week. That week moves left as the year goes by, and once there's no room for the words, the note goes.
+  // The note points at the first busy week of the run that's still going: back from the newest week until six weeks or more with nothing,
+  // so an early burst with a long gap after it doesn't count. That week moves left as the year goes by, and once there's no room for the words, the note goes.
   function note(lead, weeks) {
     var hint = root.querySelector('.bld-hint'), sums = [], small = matchMedia('(max-width: 600px)');
     data.counts.forEach(function (n, i) { var w = Math.floor((i + lead) / 7); sums[w] = (sums[w] || 0) + n; });
-    var first = sums.findIndex(function (n) { return n >= 10; });
+    var first = -1;
+    for (var w = sums.length - 1, empty = 0; w >= 0 && empty < 6; w--) { empty = sums[w] ? 0 : empty + 1; if (sums[w] >= 10) first = w; }
     function place() {
       var shown = small.matches ? Math.min(27, weeks) : weeks, x = (first - (weeks - shown) + 0.5) / shown;
       hint.hidden = first < 0 || x * grid.offsetWidth < 172;
